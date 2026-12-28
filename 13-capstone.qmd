@@ -1,0 +1,85 @@
+# Capstone: Build and Operate a Shared Task Service
+
+## Objective
+
+Build a task service that other learners can start, test, and recover using your instructions. Choose your application language, HTTP server, relational database, and deployment tools. The assessment is based on observable behavior, stored results, and your explanation of failure cases.
+
+## Required Behavior
+
+| Area | What to demonstrate |
+|---|---|
+| Tasks and projects | Project members can create, read, complete, and delete tasks |
+| Access checks | A user outside a project cannot read or change its tasks through lists or direct lookups |
+| Concurrent claims | Two overlapping claim requests produce one confirmed winner and one recorded claimant |
+| Background work | A repeated reminder submission and a worker replay leave one job and one reminder for that operation |
+| Deployment and recovery | The API and worker run independently. A request can be traced and a backup can be restored into a fresh database |
+| Distributed reasoning | You can explain a clock discrepancy and predict the outcome of a three-node partition using the log and quorum rules |
+
+## Project Milestones
+
+1. **Data model and contract.** Build the database from migrations and record the API inputs, results, and errors. Show how you verified that an import preserves IDs and completion flags.
+2. **Accounts and project boundaries.** Seed two users, one shared project, and one private project per user. Use separate test sessions to exercise the rights of both people.
+3. **Claims and reminders.** Run overlap and replay tests against the same storage engine your deployment uses. Record the final rows along with the responses.
+4. **Deployment and recovery.** Give a reviewer reproducible commands for running the API, worker, and tests. Use a test environment with HTTPS and durable storage. Document a known backup recovery point.
+5. **Failure analysis.** Stop an application instance or worker, then explain what continued to work. Work through a replica partition and a skewed-clock trace using your own task IDs and timelines.
+
+## Demonstration Script
+
+1. Start from a fresh database and run the migrations. Show the health checks and sign in with both accounts.
+2. Create a task in the shared project. Show that both users can read it. Attempt a direct read and write in the other user’s private project. Verify the original data is unchanged.
+3. Start two claim requests together. Show each response and the final row. Explain what handled the race at the database layer.
+4. Stop the worker, submit a reminder, and verify the job is queued. Repeat the same request with its idempotency key, resume the worker, and replay the job in the test environment. Show the final counts.
+5. Trigger a controlled request failure. Find the log entry using the request ID. Restore service and verify that a request works again.
+6. Restore a database backup separately and point a test instance at the restored data. Check one known task and its access rule. Record the recovery time and how current the restored data is.
+7. Draw a three-replica split. Explain what happens if the leader commits the claim before the split and what happens if it has only appended the entry locally. Choose a read guarantee for the task screen and say how you would test it. A tabletop trace is sufficient for this part.
+
+## What to Submit
+
+- Source, migrations, and tests.
+- A setup guide with dependencies, sample data, startup commands, and a test command.
+- An API reference and a diagram showing the entry point, API instances, worker, and database.
+- A short operations guide with configuration names, log locations, and backup, restore, and restart procedures.
+- Evidence from the demonstration. Pair each expected outcome with the response, query, log, or diagram that verifies it.
+
+## Keep an Evidence Log
+
+Record the starting fixture, the change you made, and the observed result. For concurrency, include the status from each caller and the final database row. For a rehearsal, record the expected failure and the actual response. A useful entry for a claim test might read:
+
+| Item | Example evidence |
+|---|---|
+| Initial state | Task 42 belongs to a shared project and has no claimant |
+| What overlapped | Alice’s write began, then Ben’s write was submitted before Alice’s commit |
+| Client results | Alice received success, Ben received a conflict |
+| Durable state | A fresh read shows task 42 belongs to Alice and has one claim audit record |
+| Repeat with a changed condition | Roll back Alice’s attempt. Ben can then win and no Alice audit row remains |
+
+## Failure Matrix for the Demonstration
+
+| Change one thing | Check what still works | Check what must stay true |
+|---|---|---|
+| Remove one user from a project | Other members can still use the project | The removed user cannot change or read private task data |
+| Pause a transaction holding the claim row | Reads behave according to the configured isolation and database | The second writer cannot report a winning claim before the first outcome is known |
+| Stop a worker after claim and before completion | The job remains available for safe recovery | Replay leaves no second reminder |
+| Split a three-voter cluster in a tabletop exercise | The side with two voters can progress under the protocol | The isolated voter cannot commit an exclusive claim |
+| Make a dependency slow during a test load | Accepted work stays within its tested time budget where capacity permits | Waiting and retries remain bounded |
+
+If a check fails, preserve the smallest sequence that reproduces it. Compare the handler response, the durable state, and what the design promised. Include the corrected run in the evidence so a reviewer can tell which change fixed the problem.
+
+## Assessment Rubric
+
+| Area | Points | Evidence for full credit |
+|---|---:|---|
+| API and data model | 15 | Routes work, errors are consistent, and migrations build the schema from scratch |
+| Identity and access | 15 | Allowed and denied reads and writes are tested across projects |
+| Concurrent claims | 15 | Overlapping requests produce one success and a matching stored claimant |
+| Job processing | 15 | A job survives worker restart and repeated attempts leave one reminder |
+| Operations | 20 | The deployment can be restarted, an error can be traced, and a restored copy passes a functional check |
+| Distributed reasoning | 10 | The trace correctly distinguishes emitted, committed, and visible outcomes under failure |
+| Reproducibility | 10 | A reviewer can follow the guide and repeat the checks |
+| **Total** | **100** | |
+
+## Reference Checks for Reviewers
+
+If both claim requests succeed, inspect whether the check and write happen as one enforced operation. If the worker replay duplicates a reminder, inspect which database rule identifies the effect. When access tests pass for the list but fail for a direct lookup, check each route’s membership filter separately. If a backup restores but the service cannot start, trace the connection settings, schema version, and credentials used by the test instance.
+
+Pay attention to what the evidence can establish. Starting two requests together helps expose a race. A final row and both responses show whether it occurred. A backup timestamp describes a recovery point. A working test instance demonstrates a recovery. A simulated partition demonstrates reasoning about the protocol. An actual cluster test demonstrates that behavior in one chosen configuration.

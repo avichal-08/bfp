@@ -1,0 +1,92 @@
+# Performance, Caching, and Load
+
+## Learning Outcomes
+
+- Measure latency, throughput, errors, and saturation for a stated workload.
+- Explain how a query plan, a cache, and a connection pool affect a request.
+- Design backpressure so a slow dependency does not exhaust the whole service.
+
+## Measure What the Caller Experiences
+
+**Latency** is how long a request takes. **Throughput** is the work completed per unit time. **Error rate** is the share that fails. **Saturation** shows how close a resource is to its capacity. A saturated connection pool or worker group creates waiting even if the code that finally runs is fast.
+
+The median describes a request in the middle of your observations. The 95th percentile, or p95, is a time at or below which roughly 95 percent of observations fall. Record p95 alongside total requests, errors, and concurrent clients. An apparent latency improvement that comes from fast error responses can hide a worse service. State how you counted failures in your latency results and report them separately.
+
+A load test with a fixed number of clients that wait for each response can send fewer requests as the server slows. A test that schedules requests at a fixed rate can show what happens when real traffic keeps arriving during trouble. In either case, record offered load and work actually completed. Start with small test traffic against an environment you control and increase it gradually.
+
+## Worked Example: Find the Cost of a Task Page
+
+Suppose a project has many thousands of tasks, and the user wants the next 50 unfinished tasks. Use a stable sort and a cursor tied to the last result, here `:after_id`. Validate the cursor and check project access on every request. A generic SQL form is:
+
+```sql
+SELECT id, title
+FROM tasks
+WHERE project_id = :project_id
+  AND done = FALSE
+  AND id > :after_id
+ORDER BY id
+FETCH FIRST 50 ROWS ONLY;
+```
+
+Use your engine’s supported row-limit syntax and query-plan tool. A plan can tell you whether the engine scanned the entire table, walked an index, or sorted rows. Compare the estimated plan with observed work if your database can report both. An index on `(project_id, done, id)` is a candidate here. A database with support for filtered indexes might instead index `(project_id, id)` just for unfinished rows. Both changes have a maintenance cost. If the test table is small, a scan may be the right choice.
+
+Offset pagination asks the database to skip earlier rows. A growing offset can make late pages cost more, and inserting or deleting ahead of the offset can shift rows between requests. Cursor pagination uses the last seen sort key. Include a unique tie-breaker when sorting by a value shared by many tasks. A cursor keeps pages bounded. For a view that must be stable across edits, decide how to provide a snapshot or what weaker behavior you can document.
+
+## Caches, Pools, and Backpressure
+
+A cache saves a result for later reuse. Give it a key that includes every input that changes the result, such as project, filter, and cursor. Check project access before returning it. Decide how a task update invalidates related entries, how old a cached result may be, and what happens when a popular entry expires. If many requests try to rebuild it together, you can share a refresh or spread out expiration times. Check the cache hit rate and request latency before assuming the added state is helping.
+
+A connection pool limits and reuses database connections. A service with four instances and ten connections per instance can open up to 40 from those pools. Leave database capacity for other clients and maintenance. Measure time waiting for a pooled connection and time using it. If a queue grows during an outage, use a bounded wait and a finite queue. Return an appropriate error once the service can no longer honor its deadline. Rate limits control how much work one caller can submit. Backpressure limits admitted work when the system cannot complete it at the current rate.
+
+A time budget belongs to the whole request. If the client will wait two seconds, an internal dependency call with a five-second timeout can keep doing work long after that client left. Pass remaining time down the request path when supported. Bound retry attempts inside the same budget. Use a load test to see whether your service recovers when traffic drops or continues doing obsolete work.
+
+## Connect Arrival Rate to Time Spent Waiting
+
+In a stable system, the average number of requests present equals the average completion rate times the average time in the system. This is Little’s Law. If a measured service completes 40 requests per second and requests spend an average of 0.25 seconds in it, expect about 10 requests in the system on average. Use matching boundaries for all three numbers. Include waiting time if the count includes requests waiting. During a growing backlog, a short measurement need not describe a stable state. [Little, *A Proof for the Queuing Formula L = λW*](https://doi.org/10.1287/opre.9.3.383)
+
+```{mermaid}
+%%| fig-alt: "An admitted request waits for a worker, then may wait for a database connection before query execution and response."
+flowchart LR
+    A["Arriving requests"] --> Q["Wait for application capacity"]
+    Q --> W["Request handler"]
+    W --> P["Wait for database connection"]
+    P --> D["Database execution"]
+    D --> R["Response"]
+```
+
+### Step-by-Step Example: Find the Queue That Inflates p95
+
+1. In the baseline run, p95 is 90 ms end to end. A trace near that latency shows 10 ms waiting for a connection, 60 ms of query work, and 20 ms elsewhere in the request.
+2. At a higher offered load, p95 is 420 ms. A trace near that latency shows 330 ms waiting for a connection, 65 ms in the query, and 25 ms elsewhere.
+3. Check pool utilization and database capacity. The traces point to a queue before the query. A larger pool might help if the database has headroom. If it is already overloaded, use bounded admission or reduce the work that holds connections.
+4. Repeat with the same offered load. Compare successful throughput, failures, queue wait, and recovery after the burst.
+
+A p95 for each component cannot generally be added to get total p95. Slow component observations may come from different requests. Add durations from one trace when explaining that trace, and compare distributions across the complete test run.
+
+## Warm Caches, Hot Keys, and Overload Recovery
+
+A warm cache contains the popular entries already read. A cold cache leaves much more work for the database. Measure both if a restart or redeploy can clear the cache. Test a skewed workload as well as a uniform one. One busy project can concentrate enough writes or reads on a single resource to dominate latency.
+
+During a burst, a service can reject excess work early and still complete accepted work within its budget. Plot or record throughput, rejection rate, and p95 at each step up and back down. If p95 stays high after the burst ends, inspect the queues and active timeouts. A large backlog can take time to drain even while current arrivals return to normal.
+
+## Lab: Locate a Bottleneck and Measure One Change
+
+1. Seed a database with a realistic mix of projects and tasks, including one large project. Measure one page request with a stated number of clients and a fixed data set.
+2. Record p50, p95, completed requests per second, error count, and the query plan. If you can, split total time into queue or pool wait, database work, and application work.
+3. Make one change and repeat under the same conditions. Run several trials and record whether the cache was warm or cold.
+4. Increase traffic on your own test instance until you see queuing or rejected work. Then reduce it. Check how quickly latency and error rate return to normal.
+5. If using a cache, test a write followed by a read and a project membership removal followed by a cached read.
+
+**Acceptance check.** Your before-and-after comparisons use a stated workload. You can explain why the change helped or why the evidence was inconclusive.
+
+## Review Questions
+
+1. Why can throughput go up while p95 gets worse?
+2. What happens when you enlarge an application pool and the database is already saturated?
+3. How can a fixed-client load test hide a slowdown?
+
+## Answer Key
+
+1. More work may finish per second while the higher workload makes individual requests wait longer.
+2. More requests may compete inside the database, increasing latency and reducing recovery headroom.
+3. Waiting clients issue fewer new requests as responses slow, reducing the load exactly when the service is struggling.

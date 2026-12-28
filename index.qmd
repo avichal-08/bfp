@@ -1,0 +1,37 @@
+# Course Overview {.unnumbered}
+
+A person clicks **Complete** on a task. Their browser sends a request. The backend checks who made it, decides whether they can change the task, saves the change, and sends a reply. This course follows that request from a program you can run on your own computer to a service that must keep its promises when several people use it at once.
+
+You’ll build a shared task list across the course. Early labs cover files, program state, HTTP, and databases. Later labs cover access control, deployment, concurrent writes, retries, performance, replication, clocks, and consensus. The same task list gives you something concrete to test at every stage.
+
+## Prerequisites
+
+You can start with no programming experience. You need a computer, a text editor, a terminal, and a way to run programs in a language you can learn or already know. Pick one language for the labs and keep it through the course. As you reach the web and database chapters, you’ll need an HTTP client and a relational database. A local test environment is enough for the deployment and failure exercises.
+
+The examples use plain-language algorithms, sample data, HTTP messages, and SQL where the database is the subject. When you see an instruction such as `find task by ID`, translate it into your language and use the chapter’s expected result to see whether it works.
+
+## Learning Objectives
+
+By the end of the course, you should be able to:
+
+- Follow an HTTP request through validation, application rules, storage, and the response.
+- Design a data model, protect it with constraints, and test who can read and change it.
+- Explain and verify what happens when requests overlap or work is attempted twice.
+- Deploy a service, trace a failure through its logs, and restore its data.
+- Measure where a slow request spends time and check whether a change helped.
+- Reason about replicas, clock differences, and consensus, and predict what a service can still promise when its network is split.
+
+## How to Use This Course
+
+1. **Carry one project forward.** Keep a working copy at the end of each chapter. You’ll use it to compare behavior when you change storage, add a worker, or run several instances.
+2. **Predict before you run a lab.** Write down what you expect the caller to see and what you expect the data to contain. Check both afterward. This matters most when a request fails or the server stops.
+3. **Use the review questions before the answer key.** Explain the result in your own words. If you can repeat the definition but can’t predict the outcome, try the worked example again with different data.
+4. **Save the evidence.** Keep a short log of requests, database results, and failures you can reproduce. Use those records for the capstone demonstration.
+
+| Stage | Chapters | What to demonstrate before moving on |
+|---|---|---|
+| Programming and storage | 1–3 | A terminal program whose data survives a restart |
+| HTTP and databases | 4–6 | A tested API with a relational data model |
+| Running a shared service | 7–8 | Project-level access checks and a verified restore |
+| Concurrency and performance | 9–11 | One winning claim, one reminder per job, and a measured improvement |
+| Distributed systems and capstone | 12–13 | A failure exercise you can explain using observed results |

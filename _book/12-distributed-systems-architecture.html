@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.10">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>12&nbsp; Distributed Systems, Clocks, and Consensus – Backend Engineering from First Principles</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./13-capstone.html" rel="next">
+<link href="./11-performance-caching-load.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-8575377b15774f46c10fa1d7752ca172.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./12-distributed-systems-architecture.html"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Distributed Systems, Clocks, and Consensus</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">Backend Engineering from First Principles</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Course Overview</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-programs-files-terminal.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Programs, Files, and the Terminal</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-values-functions-state.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Values, Functions, and Program State</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-storage-validation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Persistent Storage and Data Validation</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-networks-http-servers.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Networks, HTTP, and Web Servers</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-api-design-tests.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">API Design and Backend Tests</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-relational-databases-sql.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Relational Databases and SQL</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-authentication-authorization.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Authentication and Authorization</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-deployment-logs-recovery.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Deployment, Logs, and Recovery</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-transactions-concurrency.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Transactions and Concurrent Requests</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-background-jobs-retries.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Background Jobs, Retries, and Duplicate Requests</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-performance-caching-load.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Performance, Caching, and Load</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-distributed-systems-architecture.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Distributed Systems, Clocks, and Consensus</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-capstone.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Capstone: Build and Operate a Shared Task Service</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#learning-outcomes" id="toc-learning-outcomes" class="nav-link active" data-scroll-target="#learning-outcomes"><span class="header-section-number">12.1</span> Learning Outcomes</a></li>
+  <li><a href="#independent-processes-and-partial-failure" id="toc-independent-processes-and-partial-failure" class="nav-link" data-scroll-target="#independent-processes-and-partial-failure"><span class="header-section-number">12.2</span> Independent Processes and Partial Failure</a></li>
+  <li><a href="#physical-time-elapsed-time-and-causality" id="toc-physical-time-elapsed-time-and-causality" class="nav-link" data-scroll-target="#physical-time-elapsed-time-and-causality"><span class="header-section-number">12.3</span> Physical Time, Elapsed Time, and Causality</a>
+  <ul class="collapse">
+  <li><a href="#worked-example-lamport-clocks-and-vector-clocks" id="toc-worked-example-lamport-clocks-and-vector-clocks" class="nav-link" data-scroll-target="#worked-example-lamport-clocks-and-vector-clocks"><span class="header-section-number">12.3.1</span> Worked Example: Lamport Clocks and Vector Clocks</a></li>
+  <li><a href="#step-by-step-example-reconstruct-a-request-with-skewed-clocks" id="toc-step-by-step-example-reconstruct-a-request-with-skewed-clocks" class="nav-link" data-scroll-target="#step-by-step-example-reconstruct-a-request-with-skewed-clocks"><span class="header-section-number">12.3.2</span> Step-by-Step Example: Reconstruct a Request With Skewed Clocks</a></li>
+  <li><a href="#step-by-step-example-compare-vector-timestamps" id="toc-step-by-step-example-compare-vector-timestamps" class="nav-link" data-scroll-target="#step-by-step-example-compare-vector-timestamps"><span class="header-section-number">12.3.3</span> Step-by-Step Example: Compare Vector Timestamps</a></li>
+  </ul></li>
+  <li><a href="#replication-and-what-a-read-can-promise" id="toc-replication-and-what-a-read-can-promise" class="nav-link" data-scroll-target="#replication-and-what-a-read-can-promise"><span class="header-section-number">12.4</span> Replication and What a Read Can Promise</a></li>
+  <li><a href="#consensus-and-the-replicated-log" id="toc-consensus-and-the-replicated-log" class="nav-link" data-scroll-target="#consensus-and-the-replicated-log"><span class="header-section-number">12.5</span> Consensus and the Replicated Log</a>
+  <ul class="collapse">
+  <li><a href="#worked-example-raft-through-a-partition" id="toc-worked-example-raft-through-a-partition" class="nav-link" data-scroll-target="#worked-example-raft-through-a-partition"><span class="header-section-number">12.5.1</span> Worked Example: Raft Through a Partition</a></li>
+  <li><a href="#step-by-step-example-elect-a-leader-and-commit-the-first-new-entry" id="toc-step-by-step-example-elect-a-leader-and-commit-the-first-new-entry" class="nav-link" data-scroll-target="#step-by-step-example-elect-a-leader-and-commit-the-first-new-entry"><span class="header-section-number">12.5.2</span> Step-by-Step Example: Elect a Leader and Commit the First New Entry</a></li>
+  <li><a href="#step-by-step-example-isolate-the-leader-one-message-earlier" id="toc-step-by-step-example-isolate-the-leader-one-message-earlier" class="nav-link" data-scroll-target="#step-by-step-example-isolate-the-leader-one-message-earlier"><span class="header-section-number">12.5.3</span> Step-by-Step Example: Isolate the Leader One Message Earlier</a></li>
+  <li><a href="#what-cap-and-flp-tell-you" id="toc-what-cap-and-flp-tell-you" class="nav-link" data-scroll-target="#what-cap-and-flp-tell-you"><span class="header-section-number">12.5.4</span> What CAP and FLP Tell You</a></li>
+  </ul></li>
+  <li><a href="#step-by-step-example-a-partition-splits-five-replicas" id="toc-step-by-step-example-a-partition-splits-five-replicas" class="nav-link" data-scroll-target="#step-by-step-example-a-partition-splits-five-replicas"><span class="header-section-number">12.6</span> Step-by-Step Example: A Partition Splits Five Replicas</a></li>
+  <li><a href="#shards-cross-service-changes-and-coordination" id="toc-shards-cross-service-changes-and-coordination" class="nav-link" data-scroll-target="#shards-cross-service-changes-and-coordination"><span class="header-section-number">12.7</span> Shards, Cross-Service Changes, and Coordination</a></li>
+  <li><a href="#lab-draw-the-failure-before-running-it" id="toc-lab-draw-the-failure-before-running-it" class="nav-link" data-scroll-target="#lab-draw-the-failure-before-running-it"><span class="header-section-number">12.8</span> Lab: Draw the Failure Before Running It</a></li>
+  <li><a href="#review-questions" id="toc-review-questions" class="nav-link" data-scroll-target="#review-questions"><span class="header-section-number">12.9</span> Review Questions</a></li>
+  <li><a href="#answer-key" id="toc-answer-key" class="nav-link" data-scroll-target="#answer-key"><span class="header-section-number">12.10</span> Answer Key</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Distributed Systems, Clocks, and Consensus</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="learning-outcomes" class="level2" data-number="12.1">
+<h2 data-number="12.1" class="anchored" data-anchor-id="learning-outcomes"><span class="header-section-number">12.1</span> Learning Outcomes</h2>
+<ul>
+<li>Reason about partial failure and explain why a timeout leaves the remote outcome unknown.</li>
+<li>Choose between wall clocks, monotonic clocks, and logical clocks for different tasks.</li>
+<li>Predict which replica reads can be stale and identify the consistency guarantee a user needs.</li>
+<li>Trace a Raft election and log commit through a leader failure and a network partition.</li>
+<li>Explain what quorum, CAP, and the FLP result say about progress and correctness.</li>
+<li>Choose a transaction or messaging boundary for a change involving more than one service.</li>
+</ul>
+</section>
+<section id="independent-processes-and-partial-failure" class="level2" data-number="12.2">
+<h2 data-number="12.2" class="anchored" data-anchor-id="independent-processes-and-partial-failure"><span class="header-section-number">12.2</span> Independent Processes and Partial Failure</h2>
+<p>In the earlier chapters, one API process handled all requests. Run two API processes and put a load balancer in front of them. Both use the same database. A separate worker reads reminder jobs. Each process has its own memory. If an API instance disappears, another instance can answer new requests using the shared data. If the database disappears, both application instances can remain alive and still be unable to serve task reads or writes. Redundancy at one layer leaves dependencies at other layers.</p>
+<pre class="text"><code>Browser ── HTTPS entry point ── API A ──┐
+                          └─── API B ──┼── task database
+                              Worker ──┘</code></pre>
+<p>A system can fail partly because the processes and links fail independently. A machine can stop, pause for a long time, or lose contact with only some of its peers. A network partition separates groups that can still communicate internally. A slow link can look the same as a broken link for the duration of a request. A timeout tells the caller when to stop waiting. To distinguish a command that never arrived from one that committed before its reply was lost, the caller needs durable evidence such as a recorded operation ID.</p>
+<p>Start a design with its <strong>failure model</strong>. The consensus example below assumes processes can crash and that messages can be delayed or lost. It assumes replicas follow the protocol and retain required state across restart. A model that allows participants to send dishonest or contradictory messages needs different protocols and assumptions.</p>
+<p>Write down two separate goals:</p>
+<ul>
+<li><strong>Safety.</strong> Two users never both receive confirmation that they won the same exclusive claim.</li>
+<li><strong>Liveness.</strong> When enough replicas can communicate and the service is healthy, a submitted claim eventually gets a result.</li>
+</ul>
+<p>During a partition, it can be appropriate for a service to preserve safety by making some callers wait or return an unavailable response. That choice should be visible in the API contract and tested.</p>
+</section>
+<section id="physical-time-elapsed-time-and-causality" class="level2" data-number="12.3">
+<h2 data-number="12.3" class="anchored" data-anchor-id="physical-time-elapsed-time-and-causality"><span class="header-section-number">12.3</span> Physical Time, Elapsed Time, and Causality</h2>
+<p>A wall clock reports an estimate of calendar time. Use it for display, audit timestamps, and reminders scheduled for a date and time. Two machines can disagree about the time, and clock corrections can move the displayed time. If API A records a send at 10:00:05 and API B records the receipt at 10:00:03, a wall-clock sort makes the reply appear to happen before the send. The log is evidence that the clocks disagree, given the known message relationship.</p>
+<p>A monotonic clock measures elapsed time within a process or machine. It is useful for a two-second timeout or for measuring request latency because it does not run backward when the wall clock is corrected. Its reading has no common origin across machines. To pass a request budget, send the remaining duration or use a documented deadline protocol that accounts for clock assumptions. For timed leadership or work leases, make the assumptions about paused processes and clock behavior explicit.</p>
+<p><strong>Happens-before</strong> gives a way to talk about causality. An event precedes later events in the same process. Sending a message precedes receiving that message. These relationships can be chained. Two events are concurrent in this model when neither can be ordered before the other by those rules. They can be causally unrelated even if they occurred several seconds apart in wall-clock time. <a href="https://www.microsoft.com/en-us/research/wp-content/uploads/2016/12/Time-Clocks-and-the-Ordering-of-Events-in-a-Distributed-System.pdf">Lamport, <em>Time, Clocks, and the Ordering of Events in a Distributed System</em></a></p>
+<section id="worked-example-lamport-clocks-and-vector-clocks" class="level3" data-number="12.3.1">
+<h3 data-number="12.3.1" class="anchored" data-anchor-id="worked-example-lamport-clocks-and-vector-clocks"><span class="header-section-number">12.3.1</span> Worked Example: Lamport Clocks and Vector Clocks</h3>
+<p>Start two Lamport counters at zero. Increment the local counter for a local event or before sending a message. Include the counter with the message. On receive, take the maximum of the local and incoming counters and add one.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Event</th>
+<th style="text-align: right;">Local counter after event</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A sends a request to B</td>
+<td style="text-align: right;">A = 1</td>
+</tr>
+<tr class="even">
+<td>B records an independent event before receiving it</td>
+<td style="text-align: right;">B = 1</td>
+</tr>
+<tr class="odd">
+<td>A handles an unrelated local event while waiting</td>
+<td style="text-align: right;">A = 2</td>
+</tr>
+<tr class="even">
+<td>B receives A’s request carrying 1</td>
+<td style="text-align: right;">B = 2</td>
+</tr>
+<tr class="odd">
+<td>B sends a reply</td>
+<td style="text-align: right;">B = 3</td>
+</tr>
+<tr class="even">
+<td>A receives the reply carrying 3</td>
+<td style="text-align: right;">A = 4</td>
+</tr>
+</tbody>
+</table>
+<p>If event X happens before event Y, its Lamport timestamp is smaller. A smaller timestamp alone cannot prove a causal connection. B’s independent event at 1 and A’s waiting event at 2 are concurrent. There is no path along local event order and sent messages that connects either event to the other.</p>
+<p>A vector clock maintains one counter per participant in the simple fixed-participant model. Each process advances its own entry. At receive it merges the two vectors by component-wise maximum, then advances its own entry. Compare two events component by component. If one vector is everywhere less than or equal to the other and smaller somewhere, the first event happened before the second under this model. <code>[2, 0]</code> and <code>[0, 1]</code> are incomparable and capture concurrent updates. <code>[2, 0]</code> precedes <code>[2, 2]</code>. Vector clocks can keep track of causality, and their metadata grows with the set of participants. Neither kind of logical clock makes replicas agree on which claim committed. <a href="https://www.vs.inf.ethz.ch/publ/papers/VirtTimeGlobStates.pdf">Mattern, <em>Virtual Time and Global States of Distributed Systems</em></a></p>
+</section>
+<section id="step-by-step-example-reconstruct-a-request-with-skewed-clocks" class="level3" data-number="12.3.2">
+<h3 data-number="12.3.2" class="anchored" data-anchor-id="step-by-step-example-reconstruct-a-request-with-skewed-clocks"><span class="header-section-number">12.3.2</span> Step-by-Step Example: Reconstruct a Request With Skewed Clocks</h3>
+<p>Start with an empty trace. A’s wall clock is eight seconds ahead of B’s. Both processes record their own monotonic durations. The two wall-clock columns below are readings for events at each process, so only the acting process has a reading on each row.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Step</th>
+<th>Event</th>
+<th>A wall time</th>
+<th>B wall time</th>
+<th style="text-align: right;">Lamport event number</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>A sends a task update to B</td>
+<td>10:00:08.000</td>
+<td>—</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>B runs an unrelated local health check</td>
+<td>—</td>
+<td>10:00:00.010</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>B receives A’s update</td>
+<td>—</td>
+<td>10:00:00.040</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>B sends the result</td>
+<td>—</td>
+<td>10:00:00.140</td>
+<td style="text-align: right;">3</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>A receives the result</td>
+<td>10:00:08.180</td>
+<td>—</td>
+<td style="text-align: right;">4</td>
+</tr>
+</tbody>
+</table>
+<ol type="1">
+<li>Sort events by wall time. The receipt appears before the send. This order contradicts the message path.</li>
+<li>Draw an arrow from each send to its receive. Add arrows for local event order within A and within B. The health check precedes B’s receipt. The health check and A’s send are causally concurrent because neither has a path to the other.</li>
+<li>Recompute the Lamport timestamps. B receives a message with value 1 while its counter is 1. It records <code>max(1, 1) + 1 = 2</code>. A receives the reply with 3 while its counter is 1. It records <code>max(1, 3) + 1 = 4</code>.</li>
+<li>For elapsed time, use one machine’s monotonic readings. If A measured 180 ms from sending to receiving and B measured 100 ms from receiving to replying, about 80 ms was spent outside B’s handler interval. That does not tell you how much of the 80 ms was in each direction.</li>
+</ol>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js" data-fig-alt="A sends with Lamport time 1, B receives with time 2, B replies with time 3, and A receives with time 4. B's independent health check has time 1.">sequenceDiagram
+    participant A as API A, wall clock ahead
+    participant B as API B
+    A-&gt;&gt;B: Send task update, L=1
+    Note over B: Local health check, L=1, before receipt
+    Note over B: Receive update, L=2
+    B--&gt;&gt;A: Send result, L=3
+    Note over A: Receive result, L=4
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-by-step-example-compare-vector-timestamps" class="level3" data-number="12.3.3">
+<h3 data-number="12.3.3" class="anchored" data-anchor-id="step-by-step-example-compare-vector-timestamps"><span class="header-section-number">12.3.3</span> Step-by-Step Example: Compare Vector Timestamps</h3>
+<p>Start both clocks at <code>[0, 0]</code>, with components ordered A, B. A performs a local event and sends a message. B records a local event before receiving it.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Event</th>
+<th>Vector</th>
+<th>How it was computed</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A changes a local value</td>
+<td><code>[1, 0]</code></td>
+<td>Increment A</td>
+</tr>
+<tr class="even">
+<td>A sends</td>
+<td><code>[2, 0]</code></td>
+<td>Increment A and attach the vector</td>
+</tr>
+<tr class="odd">
+<td>B records its local event</td>
+<td><code>[0, 1]</code></td>
+<td>Increment B</td>
+</tr>
+<tr class="even">
+<td>B receives A’s message</td>
+<td><code>[2, 2]</code></td>
+<td>Merge <code>[0, 1]</code> and <code>[2, 0]</code> to <code>[2, 1]</code>, then increment B</td>
+</tr>
+<tr class="odd">
+<td>B sends a reply</td>
+<td><code>[2, 3]</code></td>
+<td>Increment B and attach the vector</td>
+</tr>
+<tr class="even">
+<td>A receives B’s reply</td>
+<td><code>[3, 3]</code></td>
+<td>Merge <code>[2, 0]</code> and <code>[2, 3]</code> to <code>[2, 3]</code>, then increment A</td>
+</tr>
+</tbody>
+</table>
+<p>Compare A’s send <code>[2, 0]</code> with B’s local event <code>[0, 1]</code>. The first vector has a higher A component and a lower B component, so the events are concurrent. Compare both with B’s receipt <code>[2, 2]</code>. Each precedes it.</p>
+<p>Clock <strong>skew</strong> is the difference between displayed times at a moment. Clock <strong>drift</strong> is a difference in how fast clocks advance. Synchronization can reduce skew, but a system that needs a clock error bound must state how it gets and uses that bound. A worker paused beyond its lease can still resume and attempt a write. A store that checks increasing fencing tokens can reject that outdated writer even if its local clock or timer is misleading.</p>
+</section>
+</section>
+<section id="replication-and-what-a-read-can-promise" class="level2" data-number="12.4">
+<h2 data-number="12.4" class="anchored" data-anchor-id="replication-and-what-a-read-can-promise"><span class="header-section-number">12.4</span> Replication and What a Read Can Promise</h2>
+<p>A replica keeps a copy of some state. With leader-based replication, the leader orders writes and forwards them to followers. Asynchronous replication can let a write finish while some followers still lag. If a follower is promoted before it receives an acknowledged change, that change may be lost under that configuration. Synchronous replication ties acknowledgement to a required set of copies. Check exactly what the replicas acknowledge, such as receipt, persistence, or application, and how failover chooses a new leader.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Guarantee</th>
+<th>What it means for the task list</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Read your writes</td>
+<td>After completing a task successfully, the same user keeps seeing that change in later reads</td>
+</tr>
+<tr class="even">
+<td>Causal consistency</td>
+<td>If a note was posted in response to a completed task, readers who see the note also see the task state it depends on</td>
+</tr>
+<tr class="odd">
+<td>Eventual convergence</td>
+<td>If updates stop and messages are delivered, replicas eventually agree under the system’s merge rules</td>
+</tr>
+<tr class="even">
+<td>Linearizability</td>
+<td>Each operation appears to take effect at one point between its invocation and response. A read that starts after a completed write sees that write or a later one</td>
+</tr>
+</tbody>
+</table>
+<p>The interface can return the saved task as part of the write response, then use a strong read path or a version barrier on the next read. A follower that is still behind the required version can wait, ask the client to retry, or route the read to a replica that can satisfy the guarantee. This is how a read-your-writes experience can coexist with replicas that normally lag. A consensus-backed log still needs a read protocol that checks leadership and applied progress before serving a linearizable read.</p>
+<p>For an exclusive task claim, a last-write-wins merge can make replicas converge after a network split. It cannot undo two successful confirmations already shown to users. That rule calls for an authoritative decision path. A task label or an activity feed may tolerate different ordering and freshness trade-offs. Pick guarantees per operation.</p>
+</section>
+<section id="consensus-and-the-replicated-log" class="level2" data-number="12.5">
+<h2 data-number="12.5" class="anchored" data-anchor-id="consensus-and-the-replicated-log"><span class="header-section-number">12.5</span> Consensus and the Replicated Log</h2>
+<p>Consensus lets participating processes agree on a decision under stated failure assumptions. A replicated log repeats that agreement for an ordered series of commands. If replicas start with the same data and apply the same deterministic commands in the same order, they produce the same state. A task claim becomes a command like <code>claim task 42 for Alice</code>. Apply the command against the current state. If a later command tries to claim the occupied task, it gets a conflict even if it too was added to the log.</p>
+<p>A <strong>quorum</strong> is a set large enough to make a decision under the protocol. A majority of three voting replicas is two. A majority of five is three. Any two majorities overlap. The overlap helps carry decision information into a later election. The protocol’s voting and log rules are what make the overlap useful. Having two copies of arbitrary data is insufficient to tell whether a particular entry was safely committed.</p>
+<section id="worked-example-raft-through-a-partition" class="level3" data-number="12.5.1">
+<h3 data-number="12.5.1" class="anchored" data-anchor-id="worked-example-raft-through-a-partition"><span class="header-section-number">12.5.1</span> Worked Example: Raft Through a Partition</h3>
+<p>Raft organizes elections and replication into numbered terms. A candidate requests votes. Each voter grants at most one vote per term and uses the candidate’s log freshness to make that decision. A candidate with a majority becomes leader. The leader appends commands to its log, and followers check the previous index and term before accepting new entries. This matching rule gives them a way to find the shared prefix and repair conflicting uncommitted tails.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Step</th>
+<th>What happens</th>
+<th>What the service can say</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>A is leader in term 7. It appends Alice’s claim at index 18 and replicates it to B</td>
+<td>A and B form a majority. A can commit this current-term entry, apply it, and return success</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>A loses connectivity to B and C</td>
+<td>A has no majority. It may still believe it is leader for a while, but it cannot commit a new entry on its own</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>B and C can still communicate. B starts a term 8 election and wins</td>
+<td>B has the up-to-date log that includes Alice’s committed claim</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>B replicates a new term 8 entry to C and applies committed entries in order</td>
+<td>The two replicas preserve Alice’s win. A new claim command for Ben can produce a conflict</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>The network heals</td>
+<td>A observes the higher term, steps down, and reconciles any divergent uncommitted tail</td>
+</tr>
+</tbody>
+</table>
+<p>Raft’s rule for advancing the commit index by counting replicas applies to entries from the leader’s current term. When such an entry commits, it commits the preceding entries through that index as well. This detail matters when a leader inherits entries from an earlier term. A newly elected leader should serve reads under the protocol’s leadership and applied-state checks. A client retry can still arrive twice after a lost reply, so retain operation identifiers if the service promises deduplication. <a href="https://raft.github.io/raft.pdf">Ongaro and Ousterhout, <em>In Search of an Understandable Consensus Algorithm</em></a></p>
+</section>
+<section id="step-by-step-example-elect-a-leader-and-commit-the-first-new-entry" class="level3" data-number="12.5.2">
+<h3 data-number="12.5.2" class="anchored" data-anchor-id="step-by-step-example-elect-a-leader-and-commit-the-first-new-entry"><span class="header-section-number">12.5.2</span> Step-by-Step Example: Elect a Leader and Commit the First New Entry</h3>
+<p>Give A, B, and C a common log through index 17. A was leader in term 7. A and B have already persisted Alice’s claim at index 18 in term 7. A committed it, but B did not see the commit notification before the partition. C is behind at index 17.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js" data-fig-alt="After A is isolated, B requests C's vote in term 8, wins with two votes, brings C's log up to date, and commits a term 8 entry.">sequenceDiagram
+    participant A as A, isolated term 7 leader
+    participant B as B, term 8 candidate
+    participant C as C, follower
+    Note over A: Cannot reach a majority
+    B-&gt;&gt;C: Request vote, last entry term 7 index 18
+    C--&gt;&gt;B: Grant vote in term 8
+    Note over B: Self plus C gives two votes
+    B-&gt;&gt;C: Replicate missing index 18 and new term 8 index 19
+    C--&gt;&gt;B: Persisted through index 19
+    Note over B,C: B commits through index 19 and shares commit progress
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<ol type="1">
+<li><strong>Election.</strong> B times out, increments its term to 8, votes for itself, and asks C to vote. B’s last entry is term 7, index 18, and C’s log ends earlier. C grants its vote if it has not already voted in that term. B now has a majority.</li>
+<li><strong>Catch-up.</strong> B tries to send a new entry at index 19. If it names index 18 as the previous entry, C rejects that append because it lacks index 18. B backs up to the matching prefix at index 17 and sends the missing entries.</li>
+<li><strong>Commit.</strong> C persists the claim at index 18 and B’s current-term entry at index 19. B already has both. B can advance the commit index through 19, which includes index 18.</li>
+<li><strong>Apply.</strong> Each replica applies the committed prefix to its local state machine in order as it learns the commit index. Only after the necessary entry is applied can it report the corresponding task result.</li>
+<li><strong>Recovery.</strong> A learns of term 8 and steps down. Any conflicting uncommitted entry in its tail can be made to agree with B’s log. Alice’s committed claim remains.</li>
+</ol>
+<p>Tracking <em>appended</em>, <em>committed</em>, and <em>applied</em> separately explains three different checks. Appended tells you which replica stored an entry. Committed says the protocol has decided that entry. Applied says a replica has updated its local task state based on the entry. The diagram simplifies the catch-up round trip. In the lab table, record the initial rejection before the successful append.</p>
+</section>
+<section id="step-by-step-example-isolate-the-leader-one-message-earlier" class="level3" data-number="12.5.3">
+<h3 data-number="12.5.3" class="anchored" data-anchor-id="step-by-step-example-isolate-the-leader-one-message-earlier"><span class="header-section-number">12.5.3</span> Step-by-Step Example: Isolate the Leader One Message Earlier</h3>
+<ol type="1">
+<li>A appends Alice’s claim at index 18 locally. It is isolated <strong>before B or C persists the entry</strong>. A cannot acknowledge a successful claim.</li>
+<li>B and C elect B for term 8. Neither of them contains A’s index 18. B appends its own term 8 entry at that index, replicates it to C, and commits it.</li>
+<li>After reconnecting, A sees the higher term. Its old uncommitted term 7 entry at index 18 conflicts with the new leader’s term 8 entry and can be replaced.</li>
+<li>Alice’s client uses the original operation ID to look up the outcome or safely repeat the request. If the original had committed but the response was lost, deduplication should return that result. In this branch the original claim never committed and a later attempt can receive a new decision.</li>
+</ol>
+<p>Now change the exercise so C asks for a vote while B has an entry from a later term. Voters compare the last log term first, then the index when those terms match. That is how a newer election can protect the necessary log history. Term and index describe log order and authority within the protocol. A wall-clock timestamp on the task cannot replace either. <a href="https://raft.github.io/raft.pdf">Ongaro and Ousterhout, <em>In Search of an Understandable Consensus Algorithm</em>, ``5.3–5.4</a></p>
+</section>
+<section id="what-cap-and-flp-tell-you" class="level3" data-number="12.5.4">
+<h3 data-number="12.5.4" class="anchored" data-anchor-id="what-cap-and-flp-tell-you"><span class="header-section-number">12.5.4</span> What CAP and FLP Tell You</h3>
+<p>CAP asks what a replicated service can guarantee during a network partition. If each side must answer every operation successfully as defined by the availability requirement, a read on one side may be unable to learn about a write that completed on the other. The system cannot always provide linearizable reads and writes and that form of availability during the partition. Refusing an exclusive claim on an isolated minority preserves the claim rule and gives up availability for those requests. A read documented as possibly stale can have a different policy. <a href="https://groups.csail.mit.edu/tds/papers/Gilbert/Brewer2.pdf">Gilbert and Lynch, <em>Perspectives on the CAP Theorem</em></a></p>
+<p>The FLP result addresses a different question. In a fully asynchronous model with even one possible crash, a deterministic consensus protocol cannot guarantee termination in every allowed execution. Since there is no known bound on delay, a process cannot always know whether a peer stopped or its message is late. Practical protocols aim to preserve safety through delays and make progress when enough peers communicate under suitable timing conditions. Raft uses randomized election timeouts to reduce repeated split votes. A timeout begins an election. A majority vote is what establishes the new leader. <a href="https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf">Fischer, Lynch, and Paterson, <em>Impossibility of Distributed Consensus with One Faulty Process</em></a></p>
+</section>
+</section>
+<section id="step-by-step-example-a-partition-splits-five-replicas" class="level2" data-number="12.6">
+<h2 data-number="12.6" class="anchored" data-anchor-id="step-by-step-example-a-partition-splits-five-replicas"><span class="header-section-number">12.6</span> Step-by-Step Example: A Partition Splits Five Replicas</h2>
+<p>Use five voting replicas. A, B, and C can talk to each other. D and E can talk to each other. Traffic still reaches the application from both sides. A majority requires three votes. Assume the service follows the consensus protocol and that its timeout and retry behavior are bounded.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js" data-fig-alt="A partition divides five voters into a reachable group of three, A B C, and a group of two, D E. Only the group of three can form a majority.">flowchart LR
+    subgraph LEFT["Three reachable voters"]
+        A["A"] &lt;--&gt; B["B"]
+        B &lt;--&gt; C["C"]
+    end
+    subgraph RIGHT["Two reachable voters"]
+        D["D"] &lt;--&gt; E["E"]
+    end
+    B -.- D
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<ol type="1">
+<li><strong>Before the split</strong>, D is leader. Both groups may know about earlier committed tasks.</li>
+<li><strong>During the split</strong>, D hears from E and cannot reach three voters. It can still be running. It must not acknowledge a new exclusive claim with only its side’s copies.</li>
+<li><strong>On the majority side</strong>, A, B, and C can elect a leader and commit new work if they can keep communicating. A caller routed to the other side may need to wait, retry through an entry point that can reach the majority, or receive an unavailable response.</li>
+<li><strong>Try a read on D.</strong> A linearizable task read cannot be served as such just because D’s local copy opens. A view explicitly allowed to serve older data could return its previously committed snapshot, subject to the service’s access policy. Give that read an explicit freshness contract.</li>
+<li><strong>Heal the partition.</strong> D learns the higher term, returns to follower behavior, and catches up. Check that an acknowledged task claim still has one winner and that the minority did not confirm a second one.</li>
+<li><strong>Change the topology to groups of two, two, and one.</strong> No group can form a majority. The nodes may be healthy individually while new exclusive claims remain unavailable until communication improves.</li>
+</ol>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Operation</th>
+<th>On the majority side after election</th>
+<th>On the isolated minority</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Claim an unclaimed task</td>
+<td>May commit and confirm</td>
+<td>Cannot confirm without a majority</td>
+</tr>
+<tr class="even">
+<td>Read with a linearizable guarantee</td>
+<td>May serve after checking current authority and applied progress</td>
+<td>Cannot safely serve from its local copy under that guarantee</td>
+</tr>
+<tr class="odd">
+<td>Read an explicitly stale-tolerant public view</td>
+<td>May serve within its documented policy</td>
+<td>May serve if its allowed freshness is met</td>
+</tr>
+<tr class="even">
+<td>Submit a retry after a lost reply</td>
+<td>Use the same operation ID and return the stored result if present</td>
+<td>Retry may need to wait or reach the current authority</td>
+</tr>
+</tbody>
+</table>
+<p>In a tabletop exercise, label each answer as allowed, declined, or unknown. In a real test, retain the client response, the leader term, and the relevant database or log entry. Seeing <code>503</code> on the minority is compatible with safety. A <code>200</code> for a claim from both sides is evidence that the invariant or the test setup needs investigation.</p>
+</section>
+<section id="shards-cross-service-changes-and-coordination" class="level2" data-number="12.7">
+<h2 data-number="12.7" class="anchored" data-anchor-id="shards-cross-service-changes-and-coordination"><span class="header-section-number">12.7</span> Shards, Cross-Service Changes, and Coordination</h2>
+<p>Replication copies the same data. Sharding divides data among different owners. Putting all tasks for one project on one shard can keep that project’s writes together. It can also create a hot shard if one project is much larger than the others. A query across all projects may need to fan out and combine responses from several shards. Choose the shard key from the operations you need to keep together and the load you expect.</p>
+<p>When a change spans data owned by separate services, describe what the user can see between the steps. <strong>Two-phase commit</strong> coordinates an atomic decision across participants. It asks them to prepare, then tells them to commit or abort. Prepared participants can have to wait while the decision is unavailable. Consensus replicates decisions under a different problem statement. It can be used to replicate a coordinator’s decision while the commit protocol still governs the participants.</p>
+<p>For an eventual workflow, the task service can commit its task change and an <strong>outbox</strong> event in one local transaction. A relay publishes committed events later. The reminder service deduplicates by event ID and records the effect. If a later business step fails, a compensating action may amend the earlier result. For example, canceling a scheduled reminder can be a new action. It cannot unsend a reminder that a user already received. Keep the task and its exclusive claim inside one data ownership boundary unless you have a reason to change it.</p>
+</section>
+<section id="lab-draw-the-failure-before-running-it" class="level2" data-number="12.8">
+<h2 data-number="12.8" class="anchored" data-anchor-id="lab-draw-the-failure-before-running-it"><span class="header-section-number">12.8</span> Lab: Draw the Failure Before Running It</h2>
+<ol type="1">
+<li><strong>Clocks.</strong> Draw two processes with deliberately skewed wall clocks. Send and receive two messages. Label each event with a Lamport counter and identify two events that are concurrent. As a stretch, record their vector clocks.</li>
+<li><strong>Consensus.</strong> Use three columns for replicas A, B, and C. Step through the partition above, marking term, log index, and whether the entry is appended, committed, or applied. Try moving the split one step earlier so A is isolated before B has the entry. Explain why A cannot confirm it and how a conflicting uncommitted entry can be replaced.</li>
+<li><strong>Application failure.</strong> Start two API instances with the same database and a separate worker. Stop one API instance, then the worker. Record which requests finish, which fail, and what the durable state contains.</li>
+<li><strong>Replication failure.</strong> Use a disposable cluster provided by your database or run a tabletop exercise with the same three-replica log. Compare what happens when one node is isolated with what happens when no side can form a quorum. Label simulated results as such.</li>
+<li><strong>Read guarantees.</strong> Model a follower one update behind. Show what the user sees on a stale read immediately after marking a task complete, then show a strong read path or version check that provides the stated experience.</li>
+</ol>
+<p><strong>Acceptance check.</strong> You can predict which side can commit an exclusive claim, explain why a wall-clock sort can be wrong, and tell a completed decision from an uncommitted or unapplied log entry.</p>
+</section>
+<section id="review-questions" class="level2" data-number="12.9">
+<h2 data-number="12.9" class="anchored" data-anchor-id="review-questions"><span class="header-section-number">12.9</span> Review Questions</h2>
+<ol type="1">
+<li>Which kind of clock should measure request duration? Which is helpful for causal ordering?</li>
+<li>Do Lamport timestamps 3 and 4 prove that the first event caused the second?</li>
+<li>In a fixed cluster of five voters split into groups of two and three, which side can form a majority?</li>
+<li>What changes if a leader appends a claim locally and is isolated before a majority receives it?</li>
+<li>Why can serving a read from an arbitrary healthy follower break the experience after a successful update?</li>
+<li>Where does an outbox leave room for duplicate work?</li>
+</ol>
+</section>
+<section id="answer-key" class="level2" data-number="12.10">
+<h2 data-number="12.10" class="anchored" data-anchor-id="answer-key"><span class="header-section-number">12.10</span> Answer Key</h2>
+<ol type="1">
+<li>Use a monotonic clock for duration and a logical clock for reasoning about causal order.</li>
+<li>No.&nbsp;A causal relationship gives increasing timestamps, while increasing timestamps can also label concurrent events.</li>
+<li>The side with three can form a majority if the voters can communicate and elect a leader under the protocol.</li>
+<li>The leader cannot commit it on its own. A later leader can replace the uncommitted entry. If the caller lost the reply, it should look up or retry using the same operation identity.</li>
+<li>The follower may not have received or applied the update. Read your writes requires an appropriate route or a version barrier.</li>
+<li>A relay can publish an event and stop before marking it delivered. On restart it can publish again, so the receiver should deduplicate.</li>
+</ol>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="./11-performance-caching-load.html" class="pagination-link" aria-label="Performance, Caching, and Load">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Performance, Caching, and Load</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./13-capstone.html" class="pagination-link" aria-label="Capstone: Build and Operate a Shared Task Service">
+        <span class="nav-page-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Capstone: Build and Operate a Shared Task Service</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

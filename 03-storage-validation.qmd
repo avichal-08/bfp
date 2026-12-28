@@ -1,0 +1,97 @@
+# Persistent Storage and Data Validation
+
+## Learning Outcomes
+
+- Define a file format for task data that can survive a restart.
+- Distinguish a missing file, an unreadable file, malformed data, and invalid records.
+- Explain which failures are addressed by replacing a file after writing a complete copy.
+
+## From Program Values to Bytes and Back
+
+Programs keep convenient forms of data in memory. A file needs a sequence of bytes. **Serialization** is converting the data into a form that can be stored or sent. **Deserialization** converts it back. JSON represents objects, arrays, numbers, text, booleans, and null. Use your language’s JSON library and encode the text as UTF-8.
+
+Here is a snapshot from the task list after IDs 1 through 4 were issued. Task 4 may already have been deleted. The next ID stays 5.
+
+```json
+{
+  "version": 1,
+  "next_id": 5,
+  "tasks": [
+    { "id": 1, "title": "Send invoice", "done": false },
+    { "id": 3, "title": "Return keys", "done": true }
+  ]
+}
+```
+
+The version field lets readers recognize the expected format. A later version might add a project field. A new reader can explicitly migrate a known old format, then validate the result. If it sees an unknown version, show a clear error and keep the file available for recovery.
+
+## Validation and Error Handling
+
+Reading storage has three steps. The operating system must open the file, the parser must recognize the JSON, and the application must check the values. `{"tasks": 42}` is valid JSON. It cannot serve as our task collection. Check that tasks are records, IDs are positive integers and unique, titles are nonblank text, and the completion field is a boolean. Check that `next_id` is greater than every stored task ID.
+
+Treat the missing-file case as a fresh start. If the file exists but can’t be opened, parsed, or validated, stop startup with an informative error. Otherwise a later save could overwrite the file you need to inspect. For the same reason, testing a malformed file should start with a copy of the original.
+
+## Worked Example: Save a Complete Snapshot
+
+```text
+validate the complete new snapshot
+serialize it to UTF-8 JSON
+create a temporary file in the same folder as the destination
+write all bytes and check for errors
+close the temporary file successfully
+replace the destination with the temporary file
+report success
+```
+
+Use an operating-system operation that replaces the destination atomically on the chosen filesystem. The destination can then switch from the old complete snapshot to the new complete snapshot in one step. If the program stops during the temporary write, the old destination remains visible. If replacement fails, report failure and clean up the temporary file only if your program owns it.
+
+Atomic replacement and durability answer different questions. Replacement governs when other readers see the new file. Durability asks whether the change survives a crash or power loss. Stronger durability can require flushing the file and directory information using facilities specific to the operating system and filesystem. This chapter’s lab checks program interruption and restart.
+
+Two writers can each read the same file, make different changes, and replace it with two valid snapshots. The second replacement can discard the first change. A write being complete does not protect the entire read, change, and save sequence from another writer. Chapter 9 handles this with transactions.
+
+## What a Reader Sees at Each Point of a Save
+
+Use two known snapshots. Snapshot A has task 7 open. Snapshot B has it complete. Trace a fresh reader at each stage of replacement.
+
+| When the save is interrupted | What a fresh reader normally sees | What you may need to inspect |
+|---|---|---|
+| Before writing the temporary file | A | The destination file |
+| While writing the temporary file | A | An incomplete temporary file left by the failed process |
+| After writing and closing, before replacement | A | A complete temporary file and the original destination |
+| After successful atomic replacement | B | The new destination, subject to the filesystem’s durability guarantees |
+
+A process interruption and a machine losing power are different tests. In the process test, the operating system is still running. In the power-loss case you need to understand what the filesystem and storage device had actually persisted.
+
+## Snapshots, Append-Only Logs, and Schema Changes
+
+A snapshot replaces the current view of all tasks. In an append-only log, each record describes a change such as `created task 7` or `completed task 7`. A reader replays those records to reconstruct state. An incomplete final record, duplicates, or reordered entries can change how replay behaves. A growing log often needs periodic snapshots so a restart does not replay years of events.
+
+### Step-by-Step Example: Read an Older Snapshot
+
+1. Start with a version 1 file that has IDs, titles, and completion flags.
+2. Define version 2 with a priority field. Pick an explicit default, such as `normal`, for tasks that were already stored.
+3. Read and validate the old shape, add the default, then validate the new shape. Leave the original untouched if any check fails.
+4. Save the complete new snapshot. Restart and verify that an existing task retains its ID and completion flag and has the expected priority.
+5. Open a file with a future version number in the old reader. Confirm it reports the unsupported format and does not quietly overwrite it.
+
+## Lab: Persist Tasks and Test Failed Saves
+
+1. Load a snapshot before showing the menu. Use `next_id` as the counter.
+2. After a successful change, save a new snapshot. Confirm the change to the user after saving succeeds. If saving fails, discard the attempted change or stop and reload before the next command.
+3. Restart and check IDs and completion flags. Include a title with a non-ASCII character.
+4. Try a truncated JSON file, then a valid JSON file with duplicate IDs. Verify that the program reports which stage failed and does not overwrite the file.
+5. Prepare a temporary snapshot, then stop before replacement in a controlled test. Restart and confirm you still see the previous saved state.
+
+**Acceptance check.** A restart reads the last successfully saved snapshot. Invalid input and a simulated interrupted save leave that snapshot recoverable.
+
+## Review Questions
+
+1. What does a JSON parser check? What does the application still need to check?
+2. At which step does a normal reader see the new snapshot?
+3. Why can two complete writes still lose a change?
+
+## Answer Key
+
+1. The parser checks the JSON grammar. The application checks the schema and its rules about valid tasks.
+2. When the temporary file replaces the destination.
+3. The two writers can prepare snapshots from the same old state. The later replacement may leave out the earlier writer’s change.

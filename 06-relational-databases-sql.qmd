@@ -1,0 +1,106 @@
+# Relational Databases and SQL
+
+## Learning Outcomes
+
+- Model relationships and express their rules as database constraints.
+- Read joins and use bound parameters for query values.
+- Move existing data through a migration and verify it.
+
+## Tables, Relationships, and Invariants
+
+A table describes one kind of thing. A row describes one instance, and columns hold its named facts. A task belongs to a project. Keep the project name on the project row and store its ID on each task. Renaming the project then requires one change.
+
+An invariant is a rule you intend to keep true as the system changes. Each task has a unique ID, and each task points to an existing project. A primary key gives the first rule. A foreign key gives the second. You can also require a title and restrict values with checks. The application can offer clearer validation messages, while the database protects the rule for every writer that uses the database.
+
+Before choosing a deletion rule, say what it means to a user. Deleting a project might be blocked while it contains tasks, or it might remove those tasks too. Implement the policy deliberately and test it on a copy. This course assumes projects remain while the tasks are in use.
+
+## Worked Example: Define and Query Two Tables
+
+The SQL illustrates the schema. Use your relational database’s supported types, generated ID syntax, and connection requirements. For this example, the application supplies IDs.
+
+```sql
+CREATE TABLE projects (
+    id INTEGER PRIMARY KEY,
+    name VARCHAR(200) NOT NULL,
+    CHECK (CHAR_LENGTH(TRIM(name)) > 0)
+);
+
+CREATE TABLE tasks (
+    id INTEGER PRIMARY KEY,
+    project_id INTEGER NOT NULL REFERENCES projects(id),
+    title VARCHAR(200) NOT NULL,
+    done BOOLEAN NOT NULL DEFAULT FALSE,
+    CHECK (CHAR_LENGTH(TRIM(title)) > 0)
+);
+```
+
+A join uses the relationship to bring data from both tables into one result. Here, `:project_id` represents a bound value. The exact placeholder syntax belongs to your database driver.
+
+```sql
+SELECT tasks.id, tasks.title, projects.name
+FROM tasks
+JOIN projects ON projects.id = tasks.project_id
+WHERE tasks.project_id = :project_id
+  AND tasks.done = FALSE
+ORDER BY tasks.id;
+```
+
+Bind values with the database library’s parameter API so the driver sends the SQL structure and input separately. A title containing an apostrophe is still one value. If the caller can choose a sort column, map its choice to an allowed column name in your code. Bind parameters for data values, and choose SQL identifiers from known options.
+
+An index gives the database another way to find rows. An index on `(project_id, done, id)` can help this query find one project’s unfinished tasks in ID order. It also occupies space and must be maintained when indexed values change. A query plan reveals whether the database actually chose the index. Chapter 11 uses plans to measure a change.
+
+## Migrating a Live Data Model
+
+A migration is an ordered change to schema or data. Record which changes ran so you can start a new database and upgrade an older one. Before importing the JSON snapshot, record IDs, the next ID, completion flags, and a row count. Insert tasks into a known project in a transaction. If the database generates IDs, advance its generator or use an equivalent allocation strategy that honors the snapshot’s next ID before the first new write.
+
+A later migration might make a new column required. First add the column in a form compatible with old rows, fill existing values, and check them. Then enforce the rule. When two application versions can run at once, make each intermediate schema usable by both before removing old fields. Practice on a database copy and have a restore procedure ready.
+
+## Join Shape, Cardinality, and Missing Rows
+
+The relation between projects and tasks is one to many. The relation between projects and members is many to many. That second relation needs a membership table with a composite key such as `(project_id, user_id)`. The same user can belong to several projects, and the same project can have several users, while each pair appears once.
+
+Suppose project 1 has two tasks and project 2 has none. An inner join from projects to tasks returns two rows for project 1 and no row for project 2. A left join returns the two rows plus a row for project 2 with a missing task. This query keeps empty projects and counts only task IDs.
+
+```sql
+SELECT project.id, COUNT(task.id) AS task_count
+FROM projects AS project
+LEFT JOIN tasks AS task ON task.project_id = project.id
+GROUP BY project.id
+ORDER BY project.id;
+```
+
+Test it with those two projects. You should see counts of 2 and 0. `COUNT(*)` would count the placeholder row for project 2 as one. If you join tasks and members through the same project, each task can be paired with each member. Two tasks and three members yield six rows. Count each relation separately before combining its totals, or use a grouping strategy that matches the question.
+
+## New Constraints on Existing Data
+
+Storing a project name on each task makes it easy for old copies to disagree after a rename. Store shared facts once when they belong to one entity. If you later copy a value to speed up a query, write down how copies are refreshed and what a stale one means.
+
+### Step-by-Step Example: Give Every Task a Priority
+
+1. Add a priority column that old app versions can still omit.
+2. Backfill existing rows in small groups if necessary. Verify that every task has a value from your chosen set.
+3. Deploy code that supplies a value on every new task. Wait until earlier writers have been replaced or are compatible.
+4. Make the column required and add the database check. Test both an allowed value and a prohibited one.
+5. Before relying on rollback, check whether the previous app can still create rows under the stricter schema. Use a compatible default or keep a rollout plan that accounts for the change.
+
+## Lab: Move Task Storage to a Database
+
+1. Create the tables with an ordered migration and seed a project.
+2. Import the task snapshot, then compare IDs, flags, counts, and the next generated ID.
+3. Use SQL for the existing API operations while keeping response shapes stable.
+4. Try an invalid project reference, a duplicate ID, and a title with a quote. Check which operations should fail and which should work.
+5. Run the unfinished-task join with two projects and verify it returns records only for the requested project.
+
+**Acceptance check.** The API tests pass on a fresh database. The import keeps existing IDs, and the database rejects records that violate the relationship.
+
+## Review Questions
+
+1. Why is the task’s project ID enough to retrieve the project name?
+2. What changes when an index is added to a busy table?
+3. What should you verify before making a new column required?
+
+## Answer Key
+
+1. The foreign key identifies the project row, and the join can read its current name.
+2. Lookups may get cheaper. Writes have more data structures to maintain, and the index takes space.
+3. Existing rows have valid values, and the running applications can write the new required field.

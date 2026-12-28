@@ -1,0 +1,84 @@
+# API Design and Backend Tests
+
+## Learning Outcomes
+
+- Define an API contract a caller can test.
+- Separate request validation, task rules, and data access.
+- Test both the response and the stored state after a request.
+
+## The Contract Between Client and Server
+
+An API contract describes what a caller sends and what it can infer from the reply. Include methods, paths, accepted fields, response shapes, and expected errors. A stable contract lets you change file storage to a database without making clients change how they call your service.
+
+| Request | Successful response | Typical client error |
+|---|---|---|
+| `GET /tasks` | `200` and a JSON array | `400` for an invalid filter |
+| `POST /tasks` | `201` with the new task and a `Location` header | `400` for a missing or blank title, `415` for an unsupported body type |
+| `GET /tasks/3` | `200` and one task | `404` for an absent task |
+| `PATCH /tasks/3` | `200` and the updated task | `400` when `done` is text instead of a boolean |
+| `DELETE /tasks/3` | `204` with an empty body | `404` for an absent task |
+
+A safe operation such as GET does not ask the server to change the resource. Idempotency concerns the intended effect of repeating an operation. Setting `done` to `true` twice has the same effect as setting it once. Deleting an existing task twice can give `204` and then `404` while leaving the task absent both times. Repeating a creation request usually creates two records unless you define a way to recognize a retry.
+
+## Worked Example: Create a Task
+
+```text
+check that the request body is JSON
+parse it and require a nonblank title
+create a task with a new ID and done = false
+save the task successfully
+return 201 with the saved task and its location
+```
+
+HTTP parsing and validation happen at the boundary. The rule that a title must contain text applies even when a task comes from a terminal command or import, so put the rule somewhere both callers can use. The store is responsible for actually saving the change. Send `201` only once the storage operation succeeds.
+
+Use consistent error fields that a client can read, such as `code` and `message`. A stable code lets a client react to the error. A message gives the person a useful explanation. Handle an unexpected storage error at the service boundary, record diagnostic detail on the server, and avoid putting internal paths or credentials in the reply. Keep the contract simple enough that an error can be tested with a concrete request.
+
+## Worked Example: Three Levels of Tests
+
+- **Rule test.** Call the title validator with spaces and expect rejection. It should run without a server or database.
+- **Storage test.** Write a task to a fresh test store, reopen the store, and check that the record is still there. This verifies behavior that replacing storage with fake values would miss.
+- **HTTP test.** Send a request through the actual router using a test client or local server. Check the status, response body, and what a later read sees. This covers whether the layers are connected correctly.
+
+For a blank title sent to `POST /tasks`, begin with an empty store, send the request, expect `400` with the documented error code, then read `GET /tasks` and expect an empty array. The last assertion catches a handler that reports failure after it has already written data. Use a fresh test store per case so a test passes when run alone.
+
+## Compatible Changes and Conditional Updates
+
+A change can be safe for the server and still surprise an existing caller. Adding an optional field is often compatible when readers ignore fields they do not recognize. Changing a numeric ID to an object, renaming a status field, or requiring a new input can break working clients. Keep a representative older request and response in a contract test and run it against the new server.
+
+An update can also be well formed and stale. Two people open the same task at version 7. Alice changes the title first. Ben has version 7 in his form and sends a different title. An HTTP precondition can tell the server to accept Ben’s edit only if it still has the version he saw.
+
+### Step-by-Step Example: Reject a Stale Edit
+
+1. Both callers read `GET /tasks/42` and receive the strong entity tag `"v7"`.
+2. Alice sends `PATCH /tasks/42` with `If-Match: "v7"`. The server matches that version at the write, stores the update, and returns the new version `"v8"`.
+3. Ben sends another `PATCH` with `If-Match: "v7"`. The precondition fails. The server returns `412 Precondition Failed` and leaves Alice’s edit in place.
+4. Ben fetches version 8, reviews the change, and decides whether to submit a new edit. Test the returned status and the final task content.
+
+Use an atomic version check when writing the row. If a handler reads the version and writes later without checking it again, two requests can pass the same precondition. Use `409 Conflict` for a rule conflict such as claiming an already-claimed task. `412` describes the failure of a request precondition such as `If-Match`. [HTTP Semantics, RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#name-if-match)
+
+## Test the Boundary Around an Input
+
+For each field, choose one ordinary value, one value on a permitted boundary, one just outside it, and one of the wrong type. For a title limited to 200 characters after trimming, test 1, 200, and 201 characters as well as whitespace and a number. Keep separate examples for malformed JSON and valid JSON with invalid values. In a route test, check that invalid input gets the documented error and leaves no partial state.
+
+## Lab: Complete and Verify the Task API
+
+1. Implement the routes in the contract with your chosen server library.
+2. Send a creation request, follow the `Location` header, and verify that the new record matches the returned body.
+3. Verify that a request with `"done": "false"` gets an error. Read the task afterward to confirm the stored value did not change.
+4. Put the task rule tests and HTTP tests under version control. Intentionally remove the title rule, confirm a test fails, and restore the rule.
+5. Simulate a write failure in a test store. Verify the client does not get `201` and that you can investigate the failure through a log or test record.
+
+**Acceptance check.** Each documented operation has a success example and a failure example. Tests can run independently and detect an incorrect change to stored state.
+
+## Review Questions
+
+1. Why does idempotency allow two retries to receive different statuses?
+2. What can an HTTP test catch that a rule test alone can’t?
+3. When may the server return `201 Created`?
+
+## Answer Key
+
+1. It describes the effect on the resource. Repeating deletion still leaves the task absent.
+2. It can catch incorrect routing, JSON handling, status codes, and whether the rule is actually used before a write.
+3. After the service successfully creates the task and can give the client the promised record or location.

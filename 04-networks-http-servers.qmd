@@ -1,0 +1,89 @@
+# Networks, HTTP, and Web Servers
+
+## Learning Outcomes
+
+- Follow a request from a client to a listening program.
+- Read the method, path, headers, and body of an HTTP message.
+- Locate failures at the name, connection, TLS, or HTTP stage.
+
+## Addresses, Ports, and Connections
+
+A process that accepts network traffic listens on an address and port. In `http://127.0.0.1:8000/tasks`, the address refers back to your own computer, the port identifies the listener, and the path names the resource the client wants. The server can use the same port for many requests and distinguish the requested work from the request itself.
+
+A URL such as `https://tasks.example.com/tasks` uses a hostname. DNS can supply an address for it. The client establishes communication with the destination, then uses TLS when the scheme is HTTPS to protect the conversation and verify the server’s identity. The server then handles HTTP messages. An HTTP connection can carry multiple requests. The details of how it carries them vary across HTTP versions.
+
+| What you see | What you can conclude |
+|---|---|
+| Name lookup fails | The client could not find an address for the hostname through its configured lookup path |
+| Connection refused | The connection attempt was actively rejected. Locally, check whether anything listens on that address and port |
+| TLS error | The secure connection did not complete. Check hostname, certificate validity, and TLS configuration |
+| `404`, `500`, or another HTTP status | A server or intermediary accepted the request far enough to return an HTTP response |
+
+## Worked Example: Read a Complete Exchange
+
+Here is a small HTTP/1.1 exchange. The blank line separates headers from the body.
+
+```text
+GET /tasks HTTP/1.1
+Host: 127.0.0.1:8000
+Accept: application/json
+
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: 2
+
+[]
+```
+
+The method tells the server what kind of action the client requests. The path tells it where to route the request. The `Accept` header describes a response format the client can handle. In the response, `Content-Type` describes the body, and `Content-Length` counts bytes. A non-ASCII character can take several bytes in UTF-8. Let your HTTP library calculate the length unless you are deliberately inspecting the wire format.
+
+In `/tasks?done=false`, the path is `/tasks` and the query parameter is `done=false`. The path can match the same handler while the query changes which records it returns. A handler should define what happens with absent, repeated, or invalid query parameters. For the first lab, start by accepting `true` and `false` as the only filter values.
+
+## Request Handling in the Task Service
+
+Choose an HTTP server library for your language. Bind it to the loopback address for the local exercise. A handler should route the request, read the saved task state, and return a status and a JSON body. For an unknown route, return `404`. For a malformed filter the client can correct, return `400`. If the saved task file becomes unreadable, log the storage error and return `500` with a short message suitable for the caller.
+
+Try the request through a browser and a terminal HTTP client. If you have curl, `curl -i http://127.0.0.1:8000/tasks` prints headers and body. The Network panel in browser developer tools shows both sides of the exchange.
+
+## What Can Happen Between a Client and the Handler
+
+A working request may pass through a DNS resolver, an HTTPS endpoint, and a proxy before your code sees it. Name lookup can use cached results. An existing connection can be reused for several requests. A proxy can return an error itself or stop waiting for your service earlier than the client does. To explain a failed request, check which component generated the status or error.
+
+```{mermaid}
+%%| fig-alt: "A client uses a DNS resolver to find an address, then connects to an HTTPS entry point, which forwards the HTTP request to the application."
+flowchart LR
+    C["Client"] -.-> D["DNS lookup"]
+    C -->|"TLS and HTTP"| E["HTTPS entry point"]
+    E -->|"Forward HTTP request"| A["Application handler"]
+```
+
+### Step-by-Step Example: Find the Source of a Slow Request
+
+1. Request `GET /tasks` using the public entry point. Note the request ID, status, and total time.
+2. Look for the request ID at the entry point. If it is missing, check client-side resolution, connection, and TLS before debugging handler code.
+3. Find the same ID in the application. If it is absent there, check proxy routing and upstream connection errors.
+4. If the handler ran, compare the handler time with the total. A long database span points to a different fix than a long delay before the application received anything.
+5. If the caller timed out on a write, check saved state or use a stable operation ID to look up the result. The timeout alone leaves the write outcome unknown.
+
+A status from a gateway can describe the gateway’s view. For example, `504` means it did not get a timely response from an upstream server. The upstream may still have performed work. The `Content-Type` and method semantics used in the task API apply across HTTP versions even though message framing and connection behavior can differ. [HTTP Semantics, RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html)
+
+## Lab: Trace Four Request Outcomes
+
+1. Serve `GET /tasks` locally from the task snapshot. Check status, response headers, and body.
+2. Add the completion filter and verify that a valid filter changes the list. Send `/tasks?done=maybe` and check for `400`.
+3. Request an unknown path. Record the `404` response. Stop the server and repeat the working request to see a connection error.
+4. Use an invalid copy of the data file in the test environment. Observe the `500` response and confirm that the detail is recorded in the server log. Restore the valid snapshot.
+
+**Acceptance check.** Given a client error or HTTP status, you can say which stage was reached and where to look next.
+
+## Review Questions
+
+1. What can the client learn from `404` that it can’t learn from a refused connection?
+2. How can two URLs use the same handler and produce different results?
+3. Why count response bytes instead of text characters?
+
+## Answer Key
+
+1. The client received an HTTP response, so a reachable HTTP component processed the request.
+2. They can have the same path and different query parameters, such as different values for `done`.
+3. The receiving side reads bytes from the connection. Some characters use more than one byte.

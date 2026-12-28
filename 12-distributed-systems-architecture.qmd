@@ -1,0 +1,248 @@
+# Distributed Systems, Clocks, and Consensus
+
+## Learning Outcomes
+
+- Reason about partial failure and explain why a timeout leaves the remote outcome unknown.
+- Choose between wall clocks, monotonic clocks, and logical clocks for different tasks.
+- Predict which replica reads can be stale and identify the consistency guarantee a user needs.
+- Trace a Raft election and log commit through a leader failure and a network partition.
+- Explain what quorum, CAP, and the FLP result say about progress and correctness.
+- Choose a transaction or messaging boundary for a change involving more than one service.
+
+## Independent Processes and Partial Failure
+
+In the earlier chapters, one API process handled all requests. Run two API processes and put a load balancer in front of them. Both use the same database. A separate worker reads reminder jobs. Each process has its own memory. If an API instance disappears, another instance can answer new requests using the shared data. If the database disappears, both application instances can remain alive and still be unable to serve task reads or writes. Redundancy at one layer leaves dependencies at other layers.
+
+```text
+Browser ── HTTPS entry point ── API A ──┐
+                          └─── API B ──┼── task database
+                              Worker ──┘
+```
+
+A system can fail partly because the processes and links fail independently. A machine can stop, pause for a long time, or lose contact with only some of its peers. A network partition separates groups that can still communicate internally. A slow link can look the same as a broken link for the duration of a request. A timeout tells the caller when to stop waiting. To distinguish a command that never arrived from one that committed before its reply was lost, the caller needs durable evidence such as a recorded operation ID.
+
+Start a design with its **failure model**. The consensus example below assumes processes can crash and that messages can be delayed or lost. It assumes replicas follow the protocol and retain required state across restart. A model that allows participants to send dishonest or contradictory messages needs different protocols and assumptions.
+
+Write down two separate goals:
+
+- **Safety.** Two users never both receive confirmation that they won the same exclusive claim.
+- **Liveness.** When enough replicas can communicate and the service is healthy, a submitted claim eventually gets a result.
+
+During a partition, it can be appropriate for a service to preserve safety by making some callers wait or return an unavailable response. That choice should be visible in the API contract and tested.
+
+## Physical Time, Elapsed Time, and Causality
+
+A wall clock reports an estimate of calendar time. Use it for display, audit timestamps, and reminders scheduled for a date and time. Two machines can disagree about the time, and clock corrections can move the displayed time. If API A records a send at 10:00:05 and API B records the receipt at 10:00:03, a wall-clock sort makes the reply appear to happen before the send. The log is evidence that the clocks disagree, given the known message relationship.
+
+A monotonic clock measures elapsed time within a process or machine. It is useful for a two-second timeout or for measuring request latency because it does not run backward when the wall clock is corrected. Its reading has no common origin across machines. To pass a request budget, send the remaining duration or use a documented deadline protocol that accounts for clock assumptions. For timed leadership or work leases, make the assumptions about paused processes and clock behavior explicit.
+
+**Happens-before** gives a way to talk about causality. An event precedes later events in the same process. Sending a message precedes receiving that message. These relationships can be chained. Two events are concurrent in this model when neither can be ordered before the other by those rules. They can be causally unrelated even if they occurred several seconds apart in wall-clock time. [Lamport, *Time, Clocks, and the Ordering of Events in a Distributed System*](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/12/Time-Clocks-and-the-Ordering-of-Events-in-a-Distributed-System.pdf)
+
+### Worked Example: Lamport Clocks and Vector Clocks
+
+Start two Lamport counters at zero. Increment the local counter for a local event or before sending a message. Include the counter with the message. On receive, take the maximum of the local and incoming counters and add one.
+
+| Event | Local counter after event |
+|---|---:|
+| A sends a request to B | A = 1 |
+| B records an independent event before receiving it | B = 1 |
+| A handles an unrelated local event while waiting | A = 2 |
+| B receives A’s request carrying 1 | B = 2 |
+| B sends a reply | B = 3 |
+| A receives the reply carrying 3 | A = 4 |
+
+If event X happens before event Y, its Lamport timestamp is smaller. A smaller timestamp alone cannot prove a causal connection. B’s independent event at 1 and A’s waiting event at 2 are concurrent. There is no path along local event order and sent messages that connects either event to the other.
+
+A vector clock maintains one counter per participant in the simple fixed-participant model. Each process advances its own entry. At receive it merges the two vectors by component-wise maximum, then advances its own entry. Compare two events component by component. If one vector is everywhere less than or equal to the other and smaller somewhere, the first event happened before the second under this model. `[2, 0]` and `[0, 1]` are incomparable and capture concurrent updates. `[2, 0]` precedes `[2, 2]`. Vector clocks can keep track of causality, and their metadata grows with the set of participants. Neither kind of logical clock makes replicas agree on which claim committed. [Mattern, *Virtual Time and Global States of Distributed Systems*](https://www.vs.inf.ethz.ch/publ/papers/VirtTimeGlobStates.pdf)
+
+### Step-by-Step Example: Reconstruct a Request With Skewed Clocks
+
+Start with an empty trace. A’s wall clock is eight seconds ahead of B’s. Both processes record their own monotonic durations. The two wall-clock columns below are readings for events at each process, so only the acting process has a reading on each row.
+
+| Step | Event | A wall time | B wall time | Lamport event number |
+|---|---|---|---|---:|
+| 1 | A sends a task update to B | 10:00:08.000 | — | 1 |
+| 2 | B runs an unrelated local health check | — | 10:00:00.010 | 1 |
+| 3 | B receives A’s update | — | 10:00:00.040 | 2 |
+| 4 | B sends the result | — | 10:00:00.140 | 3 |
+| 5 | A receives the result | 10:00:08.180 | — | 4 |
+
+1. Sort events by wall time. The receipt appears before the send. This order contradicts the message path.
+2. Draw an arrow from each send to its receive. Add arrows for local event order within A and within B. The health check precedes B’s receipt. The health check and A’s send are causally concurrent because neither has a path to the other.
+3. Recompute the Lamport timestamps. B receives a message with value 1 while its counter is 1. It records `max(1, 1) + 1 = 2`. A receives the reply with 3 while its counter is 1. It records `max(1, 3) + 1 = 4`.
+4. For elapsed time, use one machine’s monotonic readings. If A measured 180 ms from sending to receiving and B measured 100 ms from receiving to replying, about 80 ms was spent outside B’s handler interval. That does not tell you how much of the 80 ms was in each direction.
+
+```{mermaid}
+%%| fig-alt: "A sends with Lamport time 1, B receives with time 2, B replies with time 3, and A receives with time 4. B's independent health check has time 1."
+sequenceDiagram
+    participant A as API A, wall clock ahead
+    participant B as API B
+    A->>B: Send task update, L=1
+    Note over B: Local health check, L=1, before receipt
+    Note over B: Receive update, L=2
+    B-->>A: Send result, L=3
+    Note over A: Receive result, L=4
+```
+
+### Step-by-Step Example: Compare Vector Timestamps
+
+Start both clocks at `[0, 0]`, with components ordered A, B. A performs a local event and sends a message. B records a local event before receiving it.
+
+| Event | Vector | How it was computed |
+|---|---|---|
+| A changes a local value | `[1, 0]` | Increment A |
+| A sends | `[2, 0]` | Increment A and attach the vector |
+| B records its local event | `[0, 1]` | Increment B |
+| B receives A’s message | `[2, 2]` | Merge `[0, 1]` and `[2, 0]` to `[2, 1]`, then increment B |
+| B sends a reply | `[2, 3]` | Increment B and attach the vector |
+| A receives B’s reply | `[3, 3]` | Merge `[2, 0]` and `[2, 3]` to `[2, 3]`, then increment A |
+
+Compare A’s send `[2, 0]` with B’s local event `[0, 1]`. The first vector has a higher A component and a lower B component, so the events are concurrent. Compare both with B’s receipt `[2, 2]`. Each precedes it.
+
+Clock **skew** is the difference between displayed times at a moment. Clock **drift** is a difference in how fast clocks advance. Synchronization can reduce skew, but a system that needs a clock error bound must state how it gets and uses that bound. A worker paused beyond its lease can still resume and attempt a write. A store that checks increasing fencing tokens can reject that outdated writer even if its local clock or timer is misleading.
+
+## Replication and What a Read Can Promise
+
+A replica keeps a copy of some state. With leader-based replication, the leader orders writes and forwards them to followers. Asynchronous replication can let a write finish while some followers still lag. If a follower is promoted before it receives an acknowledged change, that change may be lost under that configuration. Synchronous replication ties acknowledgement to a required set of copies. Check exactly what the replicas acknowledge, such as receipt, persistence, or application, and how failover chooses a new leader.
+
+| Guarantee | What it means for the task list |
+|---|---|
+| Read your writes | After completing a task successfully, the same user keeps seeing that change in later reads |
+| Causal consistency | If a note was posted in response to a completed task, readers who see the note also see the task state it depends on |
+| Eventual convergence | If updates stop and messages are delivered, replicas eventually agree under the system’s merge rules |
+| Linearizability | Each operation appears to take effect at one point between its invocation and response. A read that starts after a completed write sees that write or a later one |
+
+The interface can return the saved task as part of the write response, then use a strong read path or a version barrier on the next read. A follower that is still behind the required version can wait, ask the client to retry, or route the read to a replica that can satisfy the guarantee. This is how a read-your-writes experience can coexist with replicas that normally lag. A consensus-backed log still needs a read protocol that checks leadership and applied progress before serving a linearizable read.
+
+For an exclusive task claim, a last-write-wins merge can make replicas converge after a network split. It cannot undo two successful confirmations already shown to users. That rule calls for an authoritative decision path. A task label or an activity feed may tolerate different ordering and freshness trade-offs. Pick guarantees per operation.
+
+## Consensus and the Replicated Log
+
+Consensus lets participating processes agree on a decision under stated failure assumptions. A replicated log repeats that agreement for an ordered series of commands. If replicas start with the same data and apply the same deterministic commands in the same order, they produce the same state. A task claim becomes a command like `claim task 42 for Alice`. Apply the command against the current state. If a later command tries to claim the occupied task, it gets a conflict even if it too was added to the log.
+
+A **quorum** is a set large enough to make a decision under the protocol. A majority of three voting replicas is two. A majority of five is three. Any two majorities overlap. The overlap helps carry decision information into a later election. The protocol’s voting and log rules are what make the overlap useful. Having two copies of arbitrary data is insufficient to tell whether a particular entry was safely committed.
+
+### Worked Example: Raft Through a Partition
+
+Raft organizes elections and replication into numbered terms. A candidate requests votes. Each voter grants at most one vote per term and uses the candidate’s log freshness to make that decision. A candidate with a majority becomes leader. The leader appends commands to its log, and followers check the previous index and term before accepting new entries. This matching rule gives them a way to find the shared prefix and repair conflicting uncommitted tails.
+
+| Step | What happens | What the service can say |
+|---|---|---|
+| 1 | A is leader in term 7. It appends Alice’s claim at index 18 and replicates it to B | A and B form a majority. A can commit this current-term entry, apply it, and return success |
+| 2 | A loses connectivity to B and C | A has no majority. It may still believe it is leader for a while, but it cannot commit a new entry on its own |
+| 3 | B and C can still communicate. B starts a term 8 election and wins | B has the up-to-date log that includes Alice’s committed claim |
+| 4 | B replicates a new term 8 entry to C and applies committed entries in order | The two replicas preserve Alice’s win. A new claim command for Ben can produce a conflict |
+| 5 | The network heals | A observes the higher term, steps down, and reconciles any divergent uncommitted tail |
+
+Raft’s rule for advancing the commit index by counting replicas applies to entries from the leader’s current term. When such an entry commits, it commits the preceding entries through that index as well. This detail matters when a leader inherits entries from an earlier term. A newly elected leader should serve reads under the protocol’s leadership and applied-state checks. A client retry can still arrive twice after a lost reply, so retain operation identifiers if the service promises deduplication. [Ongaro and Ousterhout, *In Search of an Understandable Consensus Algorithm*](https://raft.github.io/raft.pdf)
+
+### Step-by-Step Example: Elect a Leader and Commit the First New Entry
+
+Give A, B, and C a common log through index 17. A was leader in term 7. A and B have already persisted Alice’s claim at index 18 in term 7. A committed it, but B did not see the commit notification before the partition. C is behind at index 17.
+
+```{mermaid}
+%%| fig-alt: "After A is isolated, B requests C's vote in term 8, wins with two votes, brings C's log up to date, and commits a term 8 entry."
+sequenceDiagram
+    participant A as A, isolated term 7 leader
+    participant B as B, term 8 candidate
+    participant C as C, follower
+    Note over A: Cannot reach a majority
+    B->>C: Request vote, last entry term 7 index 18
+    C-->>B: Grant vote in term 8
+    Note over B: Self plus C gives two votes
+    B->>C: Replicate missing index 18 and new term 8 index 19
+    C-->>B: Persisted through index 19
+    Note over B,C: B commits through index 19 and shares commit progress
+```
+
+1. **Election.** B times out, increments its term to 8, votes for itself, and asks C to vote. B’s last entry is term 7, index 18, and C’s log ends earlier. C grants its vote if it has not already voted in that term. B now has a majority.
+2. **Catch-up.** B tries to send a new entry at index 19. If it names index 18 as the previous entry, C rejects that append because it lacks index 18. B backs up to the matching prefix at index 17 and sends the missing entries.
+3. **Commit.** C persists the claim at index 18 and B’s current-term entry at index 19. B already has both. B can advance the commit index through 19, which includes index 18.
+4. **Apply.** Each replica applies the committed prefix to its local state machine in order as it learns the commit index. Only after the necessary entry is applied can it report the corresponding task result.
+5. **Recovery.** A learns of term 8 and steps down. Any conflicting uncommitted entry in its tail can be made to agree with B’s log. Alice’s committed claim remains.
+
+Tracking *appended*, *committed*, and *applied* separately explains three different checks. Appended tells you which replica stored an entry. Committed says the protocol has decided that entry. Applied says a replica has updated its local task state based on the entry. The diagram simplifies the catch-up round trip. In the lab table, record the initial rejection before the successful append.
+
+### Step-by-Step Example: Isolate the Leader One Message Earlier
+
+1. A appends Alice’s claim at index 18 locally. It is isolated **before B or C persists the entry**. A cannot acknowledge a successful claim.
+2. B and C elect B for term 8. Neither of them contains A’s index 18. B appends its own term 8 entry at that index, replicates it to C, and commits it.
+3. After reconnecting, A sees the higher term. Its old uncommitted term 7 entry at index 18 conflicts with the new leader’s term 8 entry and can be replaced.
+4. Alice’s client uses the original operation ID to look up the outcome or safely repeat the request. If the original had committed but the response was lost, deduplication should return that result. In this branch the original claim never committed and a later attempt can receive a new decision.
+
+Now change the exercise so C asks for a vote while B has an entry from a later term. Voters compare the last log term first, then the index when those terms match. That is how a newer election can protect the necessary log history. Term and index describe log order and authority within the protocol. A wall-clock timestamp on the task cannot replace either. [Ongaro and Ousterhout, *In Search of an Understandable Consensus Algorithm*, ``5.3–5.4](https://raft.github.io/raft.pdf)
+
+### What CAP and FLP Tell You
+
+CAP asks what a replicated service can guarantee during a network partition. If each side must answer every operation successfully as defined by the availability requirement, a read on one side may be unable to learn about a write that completed on the other. The system cannot always provide linearizable reads and writes and that form of availability during the partition. Refusing an exclusive claim on an isolated minority preserves the claim rule and gives up availability for those requests. A read documented as possibly stale can have a different policy. [Gilbert and Lynch, *Perspectives on the CAP Theorem*](https://groups.csail.mit.edu/tds/papers/Gilbert/Brewer2.pdf)
+
+The FLP result addresses a different question. In a fully asynchronous model with even one possible crash, a deterministic consensus protocol cannot guarantee termination in every allowed execution. Since there is no known bound on delay, a process cannot always know whether a peer stopped or its message is late. Practical protocols aim to preserve safety through delays and make progress when enough peers communicate under suitable timing conditions. Raft uses randomized election timeouts to reduce repeated split votes. A timeout begins an election. A majority vote is what establishes the new leader. [Fischer, Lynch, and Paterson, *Impossibility of Distributed Consensus with One Faulty Process*](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf)
+
+## Step-by-Step Example: A Partition Splits Five Replicas
+
+Use five voting replicas. A, B, and C can talk to each other. D and E can talk to each other. Traffic still reaches the application from both sides. A majority requires three votes. Assume the service follows the consensus protocol and that its timeout and retry behavior are bounded.
+
+```{mermaid}
+%%| fig-alt: "A partition divides five voters into a reachable group of three, A B C, and a group of two, D E. Only the group of three can form a majority."
+flowchart LR
+    subgraph LEFT["Three reachable voters"]
+        A["A"] <--> B["B"]
+        B <--> C["C"]
+    end
+    subgraph RIGHT["Two reachable voters"]
+        D["D"] <--> E["E"]
+    end
+    B -.- D
+```
+
+1. **Before the split**, D is leader. Both groups may know about earlier committed tasks.
+2. **During the split**, D hears from E and cannot reach three voters. It can still be running. It must not acknowledge a new exclusive claim with only its side’s copies.
+3. **On the majority side**, A, B, and C can elect a leader and commit new work if they can keep communicating. A caller routed to the other side may need to wait, retry through an entry point that can reach the majority, or receive an unavailable response.
+4. **Try a read on D.** A linearizable task read cannot be served as such just because D’s local copy opens. A view explicitly allowed to serve older data could return its previously committed snapshot, subject to the service’s access policy. Give that read an explicit freshness contract.
+5. **Heal the partition.** D learns the higher term, returns to follower behavior, and catches up. Check that an acknowledged task claim still has one winner and that the minority did not confirm a second one.
+6. **Change the topology to groups of two, two, and one.** No group can form a majority. The nodes may be healthy individually while new exclusive claims remain unavailable until communication improves.
+
+| Operation | On the majority side after election | On the isolated minority |
+|---|---|---|
+| Claim an unclaimed task | May commit and confirm | Cannot confirm without a majority |
+| Read with a linearizable guarantee | May serve after checking current authority and applied progress | Cannot safely serve from its local copy under that guarantee |
+| Read an explicitly stale-tolerant public view | May serve within its documented policy | May serve if its allowed freshness is met |
+| Submit a retry after a lost reply | Use the same operation ID and return the stored result if present | Retry may need to wait or reach the current authority |
+
+In a tabletop exercise, label each answer as allowed, declined, or unknown. In a real test, retain the client response, the leader term, and the relevant database or log entry. Seeing `503` on the minority is compatible with safety. A `200` for a claim from both sides is evidence that the invariant or the test setup needs investigation.
+
+## Shards, Cross-Service Changes, and Coordination
+
+Replication copies the same data. Sharding divides data among different owners. Putting all tasks for one project on one shard can keep that project’s writes together. It can also create a hot shard if one project is much larger than the others. A query across all projects may need to fan out and combine responses from several shards. Choose the shard key from the operations you need to keep together and the load you expect.
+
+When a change spans data owned by separate services, describe what the user can see between the steps. **Two-phase commit** coordinates an atomic decision across participants. It asks them to prepare, then tells them to commit or abort. Prepared participants can have to wait while the decision is unavailable. Consensus replicates decisions under a different problem statement. It can be used to replicate a coordinator’s decision while the commit protocol still governs the participants.
+
+For an eventual workflow, the task service can commit its task change and an **outbox** event in one local transaction. A relay publishes committed events later. The reminder service deduplicates by event ID and records the effect. If a later business step fails, a compensating action may amend the earlier result. For example, canceling a scheduled reminder can be a new action. It cannot unsend a reminder that a user already received. Keep the task and its exclusive claim inside one data ownership boundary unless you have a reason to change it.
+
+## Lab: Draw the Failure Before Running It
+
+1. **Clocks.** Draw two processes with deliberately skewed wall clocks. Send and receive two messages. Label each event with a Lamport counter and identify two events that are concurrent. As a stretch, record their vector clocks.
+2. **Consensus.** Use three columns for replicas A, B, and C. Step through the partition above, marking term, log index, and whether the entry is appended, committed, or applied. Try moving the split one step earlier so A is isolated before B has the entry. Explain why A cannot confirm it and how a conflicting uncommitted entry can be replaced.
+3. **Application failure.** Start two API instances with the same database and a separate worker. Stop one API instance, then the worker. Record which requests finish, which fail, and what the durable state contains.
+4. **Replication failure.** Use a disposable cluster provided by your database or run a tabletop exercise with the same three-replica log. Compare what happens when one node is isolated with what happens when no side can form a quorum. Label simulated results as such.
+5. **Read guarantees.** Model a follower one update behind. Show what the user sees on a stale read immediately after marking a task complete, then show a strong read path or version check that provides the stated experience.
+
+**Acceptance check.** You can predict which side can commit an exclusive claim, explain why a wall-clock sort can be wrong, and tell a completed decision from an uncommitted or unapplied log entry.
+
+## Review Questions
+
+1. Which kind of clock should measure request duration? Which is helpful for causal ordering?
+2. Do Lamport timestamps 3 and 4 prove that the first event caused the second?
+3. In a fixed cluster of five voters split into groups of two and three, which side can form a majority?
+4. What changes if a leader appends a claim locally and is isolated before a majority receives it?
+5. Why can serving a read from an arbitrary healthy follower break the experience after a successful update?
+6. Where does an outbox leave room for duplicate work?
+
+## Answer Key
+
+1. Use a monotonic clock for duration and a logical clock for reasoning about causal order.
+2. No. A causal relationship gives increasing timestamps, while increasing timestamps can also label concurrent events.
+3. The side with three can form a majority if the voters can communicate and elect a leader under the protocol.
+4. The leader cannot commit it on its own. A later leader can replace the uncommitted entry. If the caller lost the reply, it should look up or retry using the same operation identity.
+5. The follower may not have received or applied the update. Read your writes requires an appropriate route or a version barrier.
+6. A relay can publish an event and stop before marking it delivered. On restart it can publish again, so the receiver should deduplicate.

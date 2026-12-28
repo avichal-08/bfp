@@ -1,0 +1,95 @@
+# Programs, Files, and the Terminal
+
+## Learning Outcomes
+
+- Find a program on disk and run it from a terminal.
+- Explain the difference between a program and a process.
+- Use an error message to tell where execution failed.
+
+## Files, Paths, and the Current Folder
+
+A file is a named sequence of bytes. A text editor turns the bytes in a source file into characters you can read and change. A folder contains named files and other folders. A path gives directions to one of them.
+
+A relative path starts from where you are. If your terminal is in `backend-course`, the path `examples/tasks` means go into `examples` inside that folder. An absolute path starts from a fixed point such as a drive on Windows or the filesystem root on Unix-like systems. The editor and the terminal can be looking at different folders at the same time.
+
+The shell is the program that interprets what you type in a terminal. It looks up commands, passes arguments to them, and shows their output. Start by learning four operations. Check where you are, list what is there, create a course folder, and enter it.
+
+| Operation | Windows PowerShell | macOS or Linux |
+|---|---|---|
+| Show the current folder | `Get-Location` | `pwd` |
+| List the current folder | `Get-ChildItem` | `ls` |
+| Make a folder | `mkdir backend-course` | `mkdir backend-course` |
+| Enter it | `cd backend-course` | `cd backend-course` |
+
+## Worked Example: Input, Work, and Output
+
+Use your language’s equivalent of these three steps. If the language needs a build step, build first, then run the resulting program. If it uses a runtime that reads the source, use that runtime’s command to start it.
+
+```text
+show "Task name: "
+title = read one line from the terminal
+show "You entered: " followed by title
+```
+
+The terminal interaction should look like this:
+
+```text
+Task name: Water the plants
+You entered: Water the plants
+```
+
+The source file contains the instructions. When you start the program, the operating system runs a **process**. The process has memory and can receive input and produce output. The text you type is held in this process while it runs. Start the same program in two terminals and enter different titles. You are running the same instructions in two processes with separate memory.
+
+An exit status is a small result the process gives the caller when it finishes. The common convention is zero for success and a nonzero value for failure. An exit status is useful to another program that needs to decide whether it can continue. The text printed alongside it is useful to the person investigating.
+
+## How to Read a Failed Run
+
+Start with the first stage that failed. If the terminal can’t locate the command, check that the runner is installed and that you typed the command correctly. If the runner can’t find your source file, check the current folder and file name. If the file is found but its syntax is invalid, the compiler or runtime can usually show a line or nearby location. If the program starts and then fails, look for the error type, the file and line, and the input that led there.
+
+Change the example so the final step refers to a name that was never assigned. Some languages report this before execution. Others report it when the line is reached. Record what your tools do. Restore the name and rerun the example with the same input.
+
+## What a Process Receives From the Shell
+
+A program can get input from several places. In the first lab it reads a line after starting. An argument, such as `list` in `tasks list`, is provided when the process starts. Configuration can come from environment variables, which are named values the shell passes to a process. The working folder is also passed in. That is why the same program can open a different relative path when you run it from another folder.
+
+A process commonly has an input stream, an output stream for results, and an error stream for diagnostics. Keeping results and diagnostics separate lets another command read the results without treating a warning as part of the data. The exit status is separate from both streams.
+
+```{mermaid}
+%%| fig-alt: "The shell passes arguments, configuration, and a working folder to a process. The process emits results, diagnostics, and an exit status."
+flowchart LR
+    S["Shell"] -->|"Arguments, configuration, folder"| P["Running process"]
+    P --> O["Output stream"]
+    P --> E["Error stream"]
+    P --> X["Exit status"]
+```
+
+### Step-by-Step Example: Run the Same Program Two Ways
+
+1. Run your task program with no arguments. It should prompt for a title.
+2. Teach it to take a command at startup. Make `echo` run the same input and output steps. Try `unknown` and expect a diagnostic and an unsuccessful exit status.
+3. Pipe or redirect the successful output using your shell. Check that the captured file contains the result. Run the invalid command the same way and check where the diagnostic appears.
+4. If both copies start correctly but open different relative paths, print their working folders. If neither copy reaches the prompt, check the launch command or build step first.
+
+The process boundary becomes useful later. A web server can log a startup error and fail before it accepts requests. A supervisor can use that exit status to tell the difference between a running service and one that never started.
+
+## Lab: Run and Repair a Program
+
+1. Create a course folder and put the example source file inside it.
+2. Run it with a title containing spaces. Check that the whole title is displayed.
+3. Introduce the missing-name error. Record where it was detected and what the message says. Repair it.
+4. Start from a new terminal, enter the course folder, and run the repaired program.
+5. Run two copies at once and type a different title into each one. Open the source file after both have finished.
+
+**Acceptance check.** You can run the program from a fresh terminal, explain the error you created, and show that entering a title did not change the source file.
+
+## Review Questions
+
+1. What can change when you run the same relative path from another folder?
+2. What does each copy of the running program have of its own?
+3. What difference would you expect between a command lookup error and an error inside your program?
+
+## Answer Key
+
+1. The path can point to a different file or to no file at all.
+2. Each process has its own memory and its own input in this exercise.
+3. A lookup error occurs before your program starts. An error inside the program can point to an instruction that ran or was checked.

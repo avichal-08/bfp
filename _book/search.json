@@ -1,0 +1,1332 @@
+[
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Backend Engineering from First Principles",
+    "section": "",
+    "text": "Course Overview\nA person clicks Complete on a task. Their browser sends a request. The backend checks who made it, decides whether they can change the task, saves the change, and sends a reply. This course follows that request from a program you can run on your own computer to a service that must keep its promises when several people use it at once.\nYou’ll build a shared task list across the course. Early labs cover files, program state, HTTP, and databases. Later labs cover access control, deployment, concurrent writes, retries, performance, replication, clocks, and consensus. The same task list gives you something concrete to test at every stage.",
+    "crumbs": [
+      "Course Overview"
+    ]
+  },
+  {
+    "objectID": "index.html#prerequisites",
+    "href": "index.html#prerequisites",
+    "title": "Backend Engineering from First Principles",
+    "section": "Prerequisites",
+    "text": "Prerequisites\nYou can start with no programming experience. You need a computer, a text editor, a terminal, and a way to run programs in a language you can learn or already know. Pick one language for the labs and keep it through the course. As you reach the web and database chapters, you’ll need an HTTP client and a relational database. A local test environment is enough for the deployment and failure exercises.\nThe examples use plain-language algorithms, sample data, HTTP messages, and SQL where the database is the subject. When you see an instruction such as find task by ID, translate it into your language and use the chapter’s expected result to see whether it works.",
+    "crumbs": [
+      "Course Overview"
+    ]
+  },
+  {
+    "objectID": "index.html#learning-objectives",
+    "href": "index.html#learning-objectives",
+    "title": "Backend Engineering from First Principles",
+    "section": "Learning Objectives",
+    "text": "Learning Objectives\nBy the end of the course, you should be able to:\n\nFollow an HTTP request through validation, application rules, storage, and the response.\nDesign a data model, protect it with constraints, and test who can read and change it.\nExplain and verify what happens when requests overlap or work is attempted twice.\nDeploy a service, trace a failure through its logs, and restore its data.\nMeasure where a slow request spends time and check whether a change helped.\nReason about replicas, clock differences, and consensus, and predict what a service can still promise when its network is split.",
+    "crumbs": [
+      "Course Overview"
+    ]
+  },
+  {
+    "objectID": "index.html#how-to-use-this-course",
+    "href": "index.html#how-to-use-this-course",
+    "title": "Backend Engineering from First Principles",
+    "section": "How to Use This Course",
+    "text": "How to Use This Course\n\nCarry one project forward. Keep a working copy at the end of each chapter. You’ll use it to compare behavior when you change storage, add a worker, or run several instances.\nPredict before you run a lab. Write down what you expect the caller to see and what you expect the data to contain. Check both afterward. This matters most when a request fails or the server stops.\nUse the review questions before the answer key. Explain the result in your own words. If you can repeat the definition but can’t predict the outcome, try the worked example again with different data.\nSave the evidence. Keep a short log of requests, database results, and failures you can reproduce. Use those records for the capstone demonstration.\n\n\n\n\n\n\n\n\n\nStage\nChapters\nWhat to demonstrate before moving on\n\n\n\n\nProgramming and storage\n1–3\nA terminal program whose data survives a restart\n\n\nHTTP and databases\n4–6\nA tested API with a relational data model\n\n\nRunning a shared service\n7–8\nProject-level access checks and a verified restore\n\n\nConcurrency and performance\n9–11\nOne winning claim, one reminder per job, and a measured improvement\n\n\nDistributed systems and capstone\n12–13\nA failure exercise you can explain using observed results",
+    "crumbs": [
+      "Course Overview"
+    ]
+  },
+  {
+    "objectID": "01-programs-files-terminal.html",
+    "href": "01-programs-files-terminal.html",
+    "title": "1  Programs, Files, and the Terminal",
+    "section": "",
+    "text": "1.1 Learning Outcomes",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Programs, Files, and the Terminal</span>"
+    ]
+  },
+  {
+    "objectID": "01-programs-files-terminal.html#learning-outcomes",
+    "href": "01-programs-files-terminal.html#learning-outcomes",
+    "title": "1  Programs, Files, and the Terminal",
+    "section": "",
+    "text": "Find a program on disk and run it from a terminal.\nExplain the difference between a program and a process.\nUse an error message to tell where execution failed.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Programs, Files, and the Terminal</span>"
+    ]
+  },
+  {
+    "objectID": "01-programs-files-terminal.html#files-paths-and-the-current-folder",
+    "href": "01-programs-files-terminal.html#files-paths-and-the-current-folder",
+    "title": "1  Programs, Files, and the Terminal",
+    "section": "1.2 Files, Paths, and the Current Folder",
+    "text": "1.2 Files, Paths, and the Current Folder\nA file is a named sequence of bytes. A text editor turns the bytes in a source file into characters you can read and change. A folder contains named files and other folders. A path gives directions to one of them.\nA relative path starts from where you are. If your terminal is in backend-course, the path examples/tasks means go into examples inside that folder. An absolute path starts from a fixed point such as a drive on Windows or the filesystem root on Unix-like systems. The editor and the terminal can be looking at different folders at the same time.\nThe shell is the program that interprets what you type in a terminal. It looks up commands, passes arguments to them, and shows their output. Start by learning four operations. Check where you are, list what is there, create a course folder, and enter it.\n\n\n\nOperation\nWindows PowerShell\nmacOS or Linux\n\n\n\n\nShow the current folder\nGet-Location\npwd\n\n\nList the current folder\nGet-ChildItem\nls\n\n\nMake a folder\nmkdir backend-course\nmkdir backend-course\n\n\nEnter it\ncd backend-course\ncd backend-course",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Programs, Files, and the Terminal</span>"
+    ]
+  },
+  {
+    "objectID": "01-programs-files-terminal.html#worked-example-input-work-and-output",
+    "href": "01-programs-files-terminal.html#worked-example-input-work-and-output",
+    "title": "1  Programs, Files, and the Terminal",
+    "section": "1.3 Worked Example: Input, Work, and Output",
+    "text": "1.3 Worked Example: Input, Work, and Output\nUse your language’s equivalent of these three steps. If the language needs a build step, build first, then run the resulting program. If it uses a runtime that reads the source, use that runtime’s command to start it.\nshow \"Task name: \"\ntitle = read one line from the terminal\nshow \"You entered: \" followed by title\nThe terminal interaction should look like this:\nTask name: Water the plants\nYou entered: Water the plants\nThe source file contains the instructions. When you start the program, the operating system runs a process. The process has memory and can receive input and produce output. The text you type is held in this process while it runs. Start the same program in two terminals and enter different titles. You are running the same instructions in two processes with separate memory.\nAn exit status is a small result the process gives the caller when it finishes. The common convention is zero for success and a nonzero value for failure. An exit status is useful to another program that needs to decide whether it can continue. The text printed alongside it is useful to the person investigating.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Programs, Files, and the Terminal</span>"
+    ]
+  },
+  {
+    "objectID": "01-programs-files-terminal.html#how-to-read-a-failed-run",
+    "href": "01-programs-files-terminal.html#how-to-read-a-failed-run",
+    "title": "1  Programs, Files, and the Terminal",
+    "section": "1.4 How to Read a Failed Run",
+    "text": "1.4 How to Read a Failed Run\nStart with the first stage that failed. If the terminal can’t locate the command, check that the runner is installed and that you typed the command correctly. If the runner can’t find your source file, check the current folder and file name. If the file is found but its syntax is invalid, the compiler or runtime can usually show a line or nearby location. If the program starts and then fails, look for the error type, the file and line, and the input that led there.\nChange the example so the final step refers to a name that was never assigned. Some languages report this before execution. Others report it when the line is reached. Record what your tools do. Restore the name and rerun the example with the same input.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Programs, Files, and the Terminal</span>"
+    ]
+  },
+  {
+    "objectID": "01-programs-files-terminal.html#what-a-process-receives-from-the-shell",
+    "href": "01-programs-files-terminal.html#what-a-process-receives-from-the-shell",
+    "title": "1  Programs, Files, and the Terminal",
+    "section": "1.5 What a Process Receives From the Shell",
+    "text": "1.5 What a Process Receives From the Shell\nA program can get input from several places. In the first lab it reads a line after starting. An argument, such as list in tasks list, is provided when the process starts. Configuration can come from environment variables, which are named values the shell passes to a process. The working folder is also passed in. That is why the same program can open a different relative path when you run it from another folder.\nA process commonly has an input stream, an output stream for results, and an error stream for diagnostics. Keeping results and diagnostics separate lets another command read the results without treating a warning as part of the data. The exit status is separate from both streams.\n\n\n\n\n\n\nflowchart LR\n    S[\"Shell\"] --&gt;|\"Arguments, configuration, folder\"| P[\"Running process\"]\n    P --&gt; O[\"Output stream\"]\n    P --&gt; E[\"Error stream\"]\n    P --&gt; X[\"Exit status\"]\n\n\n\n\n\n\n\n1.5.1 Step-by-Step Example: Run the Same Program Two Ways\n\nRun your task program with no arguments. It should prompt for a title.\nTeach it to take a command at startup. Make echo run the same input and output steps. Try unknown and expect a diagnostic and an unsuccessful exit status.\nPipe or redirect the successful output using your shell. Check that the captured file contains the result. Run the invalid command the same way and check where the diagnostic appears.\nIf both copies start correctly but open different relative paths, print their working folders. If neither copy reaches the prompt, check the launch command or build step first.\n\nThe process boundary becomes useful later. A web server can log a startup error and fail before it accepts requests. A supervisor can use that exit status to tell the difference between a running service and one that never started.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Programs, Files, and the Terminal</span>"
+    ]
+  },
+  {
+    "objectID": "01-programs-files-terminal.html#lab-run-and-repair-a-program",
+    "href": "01-programs-files-terminal.html#lab-run-and-repair-a-program",
+    "title": "1  Programs, Files, and the Terminal",
+    "section": "1.6 Lab: Run and Repair a Program",
+    "text": "1.6 Lab: Run and Repair a Program\n\nCreate a course folder and put the example source file inside it.\nRun it with a title containing spaces. Check that the whole title is displayed.\nIntroduce the missing-name error. Record where it was detected and what the message says. Repair it.\nStart from a new terminal, enter the course folder, and run the repaired program.\nRun two copies at once and type a different title into each one. Open the source file after both have finished.\n\nAcceptance check. You can run the program from a fresh terminal, explain the error you created, and show that entering a title did not change the source file.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Programs, Files, and the Terminal</span>"
+    ]
+  },
+  {
+    "objectID": "01-programs-files-terminal.html#review-questions",
+    "href": "01-programs-files-terminal.html#review-questions",
+    "title": "1  Programs, Files, and the Terminal",
+    "section": "1.7 Review Questions",
+    "text": "1.7 Review Questions\n\nWhat can change when you run the same relative path from another folder?\nWhat does each copy of the running program have of its own?\nWhat difference would you expect between a command lookup error and an error inside your program?",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Programs, Files, and the Terminal</span>"
+    ]
+  },
+  {
+    "objectID": "01-programs-files-terminal.html#answer-key",
+    "href": "01-programs-files-terminal.html#answer-key",
+    "title": "1  Programs, Files, and the Terminal",
+    "section": "1.8 Answer Key",
+    "text": "1.8 Answer Key\n\nThe path can point to a different file or to no file at all.\nEach process has its own memory and its own input in this exercise.\nA lookup error occurs before your program starts. An error inside the program can point to an instruction that ran or was checked.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Programs, Files, and the Terminal</span>"
+    ]
+  },
+  {
+    "objectID": "02-values-functions-state.html",
+    "href": "02-values-functions-state.html",
+    "title": "2  Values, Functions, and Program State",
+    "section": "",
+    "text": "2.1 Learning Outcomes",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Values, Functions, and Program State</span>"
+    ]
+  },
+  {
+    "objectID": "02-values-functions-state.html#learning-outcomes",
+    "href": "02-values-functions-state.html#learning-outcomes",
+    "title": "2  Values, Functions, and Program State",
+    "section": "",
+    "text": "Represent a task, its identity, and its completion state.\nUse conditions, repetition, and functions to work with a collection.\nDistinguish inputs, return values, and changes to stored state.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Values, Functions, and Program State</span>"
+    ]
+  },
+  {
+    "objectID": "02-values-functions-state.html#values-and-the-rules-they-carry",
+    "href": "02-values-functions-state.html#values-and-the-rules-they-carry",
+    "title": "2  Values, Functions, and Program State",
+    "section": "2.2 Values and the Rules They Carry",
+    "text": "2.2 Values and the Rules They Carry\nA value is a piece of data that a program can work with. Text represents the title. A whole number can serve as an ID. A boolean such as true or false represents whether the task is done. A record groups those values and a collection holds several records. Your language might call a record an object, a structure, or a map. The important part is which fields it has and what they mean.\nTwo tasks can have the same title. Each must have its own ID. Give each new task an ID from a counter and advance the counter after a successful add. If you choose an ID from the number of tasks in the list, deleting a task can make you assign an ID already in use.\nState is what the program knows at a given moment. A command changes state when it adds or updates a task. Showing the list reads state. Keeping those actions separate makes it easier to ask what a command should change and what it should return.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Values, Functions, and Program State</span>"
+    ]
+  },
+  {
+    "objectID": "02-values-functions-state.html#worked-example-complete-one-task",
+    "href": "02-values-functions-state.html#worked-example-complete-one-task",
+    "title": "2  Values, Functions, and Program State",
+    "section": "2.3 Worked Example: Complete One Task",
+    "text": "2.3 Worked Example: Complete One Task\nA function is a piece of work with a name. Its inputs tell it what to operate on. Its return value gives the caller a result. In this example the function changes a task in the collection and reports whether it found one. If your language uses immutable values, return a new collection together with the result and have the caller use it.\ncomplete task(tasks, requested ID):\n    for each task in tasks:\n        if task ID equals requested ID:\n            mark the task done\n            return FOUND\n    return MISSING\nStart with these records:\n\n\n\nID\nTitle\nDone\n\n\n\n\n1\nSend invoice\nfalse\n\n\n2\nSend invoice\nfalse\n\n\n\nCompleting ID 2 returns FOUND and changes only the second row. Completing ID 99 returns MISSING and changes neither row. The position of return MISSING matters. If it runs after checking only the first row, the function misses any match later in the collection.\nTurn the result into a message at the terminal boundary. Your function can return MISSING to a menu today and to a web handler later. Each caller can describe the same outcome in its own way.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Values, Functions, and Program State</span>"
+    ]
+  },
+  {
+    "objectID": "02-values-functions-state.html#worked-example-read-a-command-and-validate-its-input",
+    "href": "02-values-functions-state.html#worked-example-read-a-command-and-validate-its-input",
+    "title": "2  Values, Functions, and Program State",
+    "section": "2.4 Worked Example: Read a Command and Validate Its Input",
+    "text": "2.4 Worked Example: Read a Command and Validate Its Input\nA menu repeats four steps: read a command, interpret it, call the matching operation, and show a result. Text typed into the terminal starts as text, including a typed ID such as \"2\". Convert it at the boundary before passing it to a function that expects a number. A word like \"two\" should produce a useful input error. A valid number with no matching record should produce the missing-task result. Make those outcomes visible as different messages.\nCheck the title at the same boundary. A title containing only spaces should fail. Treat an unexpected empty result from terminal input, such as closing the input stream, as a reason to stop the menu cleanly.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Values, Functions, and Program State</span>"
+    ]
+  },
+  {
+    "objectID": "02-values-functions-state.html#state-transitions-missing-values-and-repeated-commands",
+    "href": "02-values-functions-state.html#state-transitions-missing-values-and-repeated-commands",
+    "title": "2  Values, Functions, and Program State",
+    "section": "2.5 State Transitions, Missing Values, and Repeated Commands",
+    "text": "2.5 State Transitions, Missing Values, and Repeated Commands\nWrite down the valid states of a task and the allowed moves. Here a task starts open. Completing it makes it done. Completing an already-done task leaves it done. Deleting it removes it from the collection. A lookup for a missing task must produce an explicit result. Treat an absent field, an empty string, zero, and false according to each field’s rules. In particular, done = false is a valid stored value.\n\n\n\n\n\n\n\n\n\nBefore\nCommand\nAfter\nResult\n\n\n\n\nID 2 exists and is open\nComplete 2\nID 2 is done\nCompleted\n\n\nID 2 is done\nComplete 2\nID 2 is still done\nAlready done, or success with the unchanged task\n\n\nID 99 is absent\nComplete 99\nNo change\nMissing\n\n\n\nChoose and document which result you use for the second row. Writing a test for the second call forces you to decide what a repeat means. In Chapter 10 the same question comes up when a worker retries a job.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Values, Functions, and Program State</span>"
+    ]
+  },
+  {
+    "objectID": "02-values-functions-state.html#shared-references-and-copies",
+    "href": "02-values-functions-state.html#shared-references-and-copies",
+    "title": "2  Values, Functions, and Program State",
+    "section": "2.6 Shared References and Copies",
+    "text": "2.6 Shared References and Copies\nSuppose the list holds an editable task record, and a search function returns that same record. Changing the result might also change the record in the list. If the search returns a copy, changing it leaves the list untouched until you save the new value back. Try this with a tiny sample and learn what your language and data type do. When a function promises only to read data, decide whether it needs a copy or how callers will be prevented from editing shared state.\nLooking up a task by scanning a list checks up to every item. A map keyed by ID can make direct lookup much cheaper, while listing or sorting tasks may still take work. Preserve a single source of truth. If you maintain both a list and a map, adding or deleting an item must keep them in agreement. Start with one collection and make a second structure only when you can explain the trade-off.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Values, Functions, and Program State</span>"
+    ]
+  },
+  {
+    "objectID": "02-values-functions-state.html#lab-build-an-interactive-task-list",
+    "href": "02-values-functions-state.html#lab-build-an-interactive-task-list",
+    "title": "2  Values, Functions, and Program State",
+    "section": "2.7 Lab: Build an Interactive Task List",
+    "text": "2.7 Lab: Build an Interactive Task List\n\nImplement add, list, complete, and quit.\nAdd two tasks with the same title. Complete only one of them using its ID.\nTry a blank title, an invalid number, and a valid ID that does not exist. Verify that these actions leave the list intact.\nQuit and run the program again. Observe what happened to the list and the ID counter.\nWrite down the input, return result, and state change for each command.\n\nAcceptance check. The menu stays usable after a bad command, and only the chosen task is completed. A fresh process starts with an empty list.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Values, Functions, and Program State</span>"
+    ]
+  },
+  {
+    "objectID": "02-values-functions-state.html#review-questions",
+    "href": "02-values-functions-state.html#review-questions",
+    "title": "2  Values, Functions, and Program State",
+    "section": "2.8 Review Questions",
+    "text": "2.8 Review Questions\n\nWhy use an ID when the task already has a title?\nWhat does moving the missing return inside the loop change?\nWhat is the difference between reporting success and changing the state?",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Values, Functions, and Program State</span>"
+    ]
+  },
+  {
+    "objectID": "02-values-functions-state.html#answer-key",
+    "href": "02-values-functions-state.html#answer-key",
+    "title": "2  Values, Functions, and Program State",
+    "section": "2.9 Answer Key",
+    "text": "2.9 Answer Key\n\nThe ID refers to one record even when titles match or change.\nA mismatch on the first row can stop the search before it reaches the correct row.\nReporting success is an output. Changing the state changes what a later read sees. A good test checks both.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Values, Functions, and Program State</span>"
+    ]
+  },
+  {
+    "objectID": "03-storage-validation.html",
+    "href": "03-storage-validation.html",
+    "title": "3  Persistent Storage and Data Validation",
+    "section": "",
+    "text": "3.1 Learning Outcomes",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Persistent Storage and Data Validation</span>"
+    ]
+  },
+  {
+    "objectID": "03-storage-validation.html#learning-outcomes",
+    "href": "03-storage-validation.html#learning-outcomes",
+    "title": "3  Persistent Storage and Data Validation",
+    "section": "",
+    "text": "Define a file format for task data that can survive a restart.\nDistinguish a missing file, an unreadable file, malformed data, and invalid records.\nExplain which failures are addressed by replacing a file after writing a complete copy.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Persistent Storage and Data Validation</span>"
+    ]
+  },
+  {
+    "objectID": "03-storage-validation.html#from-program-values-to-bytes-and-back",
+    "href": "03-storage-validation.html#from-program-values-to-bytes-and-back",
+    "title": "3  Persistent Storage and Data Validation",
+    "section": "3.2 From Program Values to Bytes and Back",
+    "text": "3.2 From Program Values to Bytes and Back\nPrograms keep convenient forms of data in memory. A file needs a sequence of bytes. Serialization is converting the data into a form that can be stored or sent. Deserialization converts it back. JSON represents objects, arrays, numbers, text, booleans, and null. Use your language’s JSON library and encode the text as UTF-8.\nHere is a snapshot from the task list after IDs 1 through 4 were issued. Task 4 may already have been deleted. The next ID stays 5.\n{\n  \"version\": 1,\n  \"next_id\": 5,\n  \"tasks\": [\n    { \"id\": 1, \"title\": \"Send invoice\", \"done\": false },\n    { \"id\": 3, \"title\": \"Return keys\", \"done\": true }\n  ]\n}\nThe version field lets readers recognize the expected format. A later version might add a project field. A new reader can explicitly migrate a known old format, then validate the result. If it sees an unknown version, show a clear error and keep the file available for recovery.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Persistent Storage and Data Validation</span>"
+    ]
+  },
+  {
+    "objectID": "03-storage-validation.html#validation-and-error-handling",
+    "href": "03-storage-validation.html#validation-and-error-handling",
+    "title": "3  Persistent Storage and Data Validation",
+    "section": "3.3 Validation and Error Handling",
+    "text": "3.3 Validation and Error Handling\nReading storage has three steps. The operating system must open the file, the parser must recognize the JSON, and the application must check the values. {\"tasks\": 42} is valid JSON. It cannot serve as our task collection. Check that tasks are records, IDs are positive integers and unique, titles are nonblank text, and the completion field is a boolean. Check that next_id is greater than every stored task ID.\nTreat the missing-file case as a fresh start. If the file exists but can’t be opened, parsed, or validated, stop startup with an informative error. Otherwise a later save could overwrite the file you need to inspect. For the same reason, testing a malformed file should start with a copy of the original.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Persistent Storage and Data Validation</span>"
+    ]
+  },
+  {
+    "objectID": "03-storage-validation.html#worked-example-save-a-complete-snapshot",
+    "href": "03-storage-validation.html#worked-example-save-a-complete-snapshot",
+    "title": "3  Persistent Storage and Data Validation",
+    "section": "3.4 Worked Example: Save a Complete Snapshot",
+    "text": "3.4 Worked Example: Save a Complete Snapshot\nvalidate the complete new snapshot\nserialize it to UTF-8 JSON\ncreate a temporary file in the same folder as the destination\nwrite all bytes and check for errors\nclose the temporary file successfully\nreplace the destination with the temporary file\nreport success\nUse an operating-system operation that replaces the destination atomically on the chosen filesystem. The destination can then switch from the old complete snapshot to the new complete snapshot in one step. If the program stops during the temporary write, the old destination remains visible. If replacement fails, report failure and clean up the temporary file only if your program owns it.\nAtomic replacement and durability answer different questions. Replacement governs when other readers see the new file. Durability asks whether the change survives a crash or power loss. Stronger durability can require flushing the file and directory information using facilities specific to the operating system and filesystem. This chapter’s lab checks program interruption and restart.\nTwo writers can each read the same file, make different changes, and replace it with two valid snapshots. The second replacement can discard the first change. A write being complete does not protect the entire read, change, and save sequence from another writer. Chapter 9 handles this with transactions.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Persistent Storage and Data Validation</span>"
+    ]
+  },
+  {
+    "objectID": "03-storage-validation.html#what-a-reader-sees-at-each-point-of-a-save",
+    "href": "03-storage-validation.html#what-a-reader-sees-at-each-point-of-a-save",
+    "title": "3  Persistent Storage and Data Validation",
+    "section": "3.5 What a Reader Sees at Each Point of a Save",
+    "text": "3.5 What a Reader Sees at Each Point of a Save\nUse two known snapshots. Snapshot A has task 7 open. Snapshot B has it complete. Trace a fresh reader at each stage of replacement.\n\n\n\n\n\n\n\n\nWhen the save is interrupted\nWhat a fresh reader normally sees\nWhat you may need to inspect\n\n\n\n\nBefore writing the temporary file\nA\nThe destination file\n\n\nWhile writing the temporary file\nA\nAn incomplete temporary file left by the failed process\n\n\nAfter writing and closing, before replacement\nA\nA complete temporary file and the original destination\n\n\nAfter successful atomic replacement\nB\nThe new destination, subject to the filesystem’s durability guarantees\n\n\n\nA process interruption and a machine losing power are different tests. In the process test, the operating system is still running. In the power-loss case you need to understand what the filesystem and storage device had actually persisted.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Persistent Storage and Data Validation</span>"
+    ]
+  },
+  {
+    "objectID": "03-storage-validation.html#snapshots-append-only-logs-and-schema-changes",
+    "href": "03-storage-validation.html#snapshots-append-only-logs-and-schema-changes",
+    "title": "3  Persistent Storage and Data Validation",
+    "section": "3.6 Snapshots, Append-Only Logs, and Schema Changes",
+    "text": "3.6 Snapshots, Append-Only Logs, and Schema Changes\nA snapshot replaces the current view of all tasks. In an append-only log, each record describes a change such as created task 7 or completed task 7. A reader replays those records to reconstruct state. An incomplete final record, duplicates, or reordered entries can change how replay behaves. A growing log often needs periodic snapshots so a restart does not replay years of events.\n\n3.6.1 Step-by-Step Example: Read an Older Snapshot\n\nStart with a version 1 file that has IDs, titles, and completion flags.\nDefine version 2 with a priority field. Pick an explicit default, such as normal, for tasks that were already stored.\nRead and validate the old shape, add the default, then validate the new shape. Leave the original untouched if any check fails.\nSave the complete new snapshot. Restart and verify that an existing task retains its ID and completion flag and has the expected priority.\nOpen a file with a future version number in the old reader. Confirm it reports the unsupported format and does not quietly overwrite it.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Persistent Storage and Data Validation</span>"
+    ]
+  },
+  {
+    "objectID": "03-storage-validation.html#lab-persist-tasks-and-test-failed-saves",
+    "href": "03-storage-validation.html#lab-persist-tasks-and-test-failed-saves",
+    "title": "3  Persistent Storage and Data Validation",
+    "section": "3.7 Lab: Persist Tasks and Test Failed Saves",
+    "text": "3.7 Lab: Persist Tasks and Test Failed Saves\n\nLoad a snapshot before showing the menu. Use next_id as the counter.\nAfter a successful change, save a new snapshot. Confirm the change to the user after saving succeeds. If saving fails, discard the attempted change or stop and reload before the next command.\nRestart and check IDs and completion flags. Include a title with a non-ASCII character.\nTry a truncated JSON file, then a valid JSON file with duplicate IDs. Verify that the program reports which stage failed and does not overwrite the file.\nPrepare a temporary snapshot, then stop before replacement in a controlled test. Restart and confirm you still see the previous saved state.\n\nAcceptance check. A restart reads the last successfully saved snapshot. Invalid input and a simulated interrupted save leave that snapshot recoverable.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Persistent Storage and Data Validation</span>"
+    ]
+  },
+  {
+    "objectID": "03-storage-validation.html#review-questions",
+    "href": "03-storage-validation.html#review-questions",
+    "title": "3  Persistent Storage and Data Validation",
+    "section": "3.8 Review Questions",
+    "text": "3.8 Review Questions\n\nWhat does a JSON parser check? What does the application still need to check?\nAt which step does a normal reader see the new snapshot?\nWhy can two complete writes still lose a change?",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Persistent Storage and Data Validation</span>"
+    ]
+  },
+  {
+    "objectID": "03-storage-validation.html#answer-key",
+    "href": "03-storage-validation.html#answer-key",
+    "title": "3  Persistent Storage and Data Validation",
+    "section": "3.9 Answer Key",
+    "text": "3.9 Answer Key\n\nThe parser checks the JSON grammar. The application checks the schema and its rules about valid tasks.\nWhen the temporary file replaces the destination.\nThe two writers can prepare snapshots from the same old state. The later replacement may leave out the earlier writer’s change.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Persistent Storage and Data Validation</span>"
+    ]
+  },
+  {
+    "objectID": "04-networks-http-servers.html",
+    "href": "04-networks-http-servers.html",
+    "title": "4  Networks, HTTP, and Web Servers",
+    "section": "",
+    "text": "4.1 Learning Outcomes",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Networks, HTTP, and Web Servers</span>"
+    ]
+  },
+  {
+    "objectID": "04-networks-http-servers.html#learning-outcomes",
+    "href": "04-networks-http-servers.html#learning-outcomes",
+    "title": "4  Networks, HTTP, and Web Servers",
+    "section": "",
+    "text": "Follow a request from a client to a listening program.\nRead the method, path, headers, and body of an HTTP message.\nLocate failures at the name, connection, TLS, or HTTP stage.",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Networks, HTTP, and Web Servers</span>"
+    ]
+  },
+  {
+    "objectID": "04-networks-http-servers.html#addresses-ports-and-connections",
+    "href": "04-networks-http-servers.html#addresses-ports-and-connections",
+    "title": "4  Networks, HTTP, and Web Servers",
+    "section": "4.2 Addresses, Ports, and Connections",
+    "text": "4.2 Addresses, Ports, and Connections\nA process that accepts network traffic listens on an address and port. In http://127.0.0.1:8000/tasks, the address refers back to your own computer, the port identifies the listener, and the path names the resource the client wants. The server can use the same port for many requests and distinguish the requested work from the request itself.\nA URL such as https://tasks.example.com/tasks uses a hostname. DNS can supply an address for it. The client establishes communication with the destination, then uses TLS when the scheme is HTTPS to protect the conversation and verify the server’s identity. The server then handles HTTP messages. An HTTP connection can carry multiple requests. The details of how it carries them vary across HTTP versions.\n\n\n\n\n\n\n\nWhat you see\nWhat you can conclude\n\n\n\n\nName lookup fails\nThe client could not find an address for the hostname through its configured lookup path\n\n\nConnection refused\nThe connection attempt was actively rejected. Locally, check whether anything listens on that address and port\n\n\nTLS error\nThe secure connection did not complete. Check hostname, certificate validity, and TLS configuration\n\n\n404, 500, or another HTTP status\nA server or intermediary accepted the request far enough to return an HTTP response",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Networks, HTTP, and Web Servers</span>"
+    ]
+  },
+  {
+    "objectID": "04-networks-http-servers.html#worked-example-read-a-complete-exchange",
+    "href": "04-networks-http-servers.html#worked-example-read-a-complete-exchange",
+    "title": "4  Networks, HTTP, and Web Servers",
+    "section": "4.3 Worked Example: Read a Complete Exchange",
+    "text": "4.3 Worked Example: Read a Complete Exchange\nHere is a small HTTP/1.1 exchange. The blank line separates headers from the body.\nGET /tasks HTTP/1.1\nHost: 127.0.0.1:8000\nAccept: application/json\n\nHTTP/1.1 200 OK\nContent-Type: application/json\nContent-Length: 2\n\n[]\nThe method tells the server what kind of action the client requests. The path tells it where to route the request. The Accept header describes a response format the client can handle. In the response, Content-Type describes the body, and Content-Length counts bytes. A non-ASCII character can take several bytes in UTF-8. Let your HTTP library calculate the length unless you are deliberately inspecting the wire format.\nIn /tasks?done=false, the path is /tasks and the query parameter is done=false. The path can match the same handler while the query changes which records it returns. A handler should define what happens with absent, repeated, or invalid query parameters. For the first lab, start by accepting true and false as the only filter values.",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Networks, HTTP, and Web Servers</span>"
+    ]
+  },
+  {
+    "objectID": "04-networks-http-servers.html#request-handling-in-the-task-service",
+    "href": "04-networks-http-servers.html#request-handling-in-the-task-service",
+    "title": "4  Networks, HTTP, and Web Servers",
+    "section": "4.4 Request Handling in the Task Service",
+    "text": "4.4 Request Handling in the Task Service\nChoose an HTTP server library for your language. Bind it to the loopback address for the local exercise. A handler should route the request, read the saved task state, and return a status and a JSON body. For an unknown route, return 404. For a malformed filter the client can correct, return 400. If the saved task file becomes unreadable, log the storage error and return 500 with a short message suitable for the caller.\nTry the request through a browser and a terminal HTTP client. If you have curl, curl -i http://127.0.0.1:8000/tasks prints headers and body. The Network panel in browser developer tools shows both sides of the exchange.",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Networks, HTTP, and Web Servers</span>"
+    ]
+  },
+  {
+    "objectID": "04-networks-http-servers.html#what-can-happen-between-a-client-and-the-handler",
+    "href": "04-networks-http-servers.html#what-can-happen-between-a-client-and-the-handler",
+    "title": "4  Networks, HTTP, and Web Servers",
+    "section": "4.5 What Can Happen Between a Client and the Handler",
+    "text": "4.5 What Can Happen Between a Client and the Handler\nA working request may pass through a DNS resolver, an HTTPS endpoint, and a proxy before your code sees it. Name lookup can use cached results. An existing connection can be reused for several requests. A proxy can return an error itself or stop waiting for your service earlier than the client does. To explain a failed request, check which component generated the status or error.\n\n\n\n\n\n\nflowchart LR\n    C[\"Client\"] -.-&gt; D[\"DNS lookup\"]\n    C --&gt;|\"TLS and HTTP\"| E[\"HTTPS entry point\"]\n    E --&gt;|\"Forward HTTP request\"| A[\"Application handler\"]\n\n\n\n\n\n\n\n4.5.1 Step-by-Step Example: Find the Source of a Slow Request\n\nRequest GET /tasks using the public entry point. Note the request ID, status, and total time.\nLook for the request ID at the entry point. If it is missing, check client-side resolution, connection, and TLS before debugging handler code.\nFind the same ID in the application. If it is absent there, check proxy routing and upstream connection errors.\nIf the handler ran, compare the handler time with the total. A long database span points to a different fix than a long delay before the application received anything.\nIf the caller timed out on a write, check saved state or use a stable operation ID to look up the result. The timeout alone leaves the write outcome unknown.\n\nA status from a gateway can describe the gateway’s view. For example, 504 means it did not get a timely response from an upstream server. The upstream may still have performed work. The Content-Type and method semantics used in the task API apply across HTTP versions even though message framing and connection behavior can differ. HTTP Semantics, RFC 9110",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Networks, HTTP, and Web Servers</span>"
+    ]
+  },
+  {
+    "objectID": "04-networks-http-servers.html#lab-trace-four-request-outcomes",
+    "href": "04-networks-http-servers.html#lab-trace-four-request-outcomes",
+    "title": "4  Networks, HTTP, and Web Servers",
+    "section": "4.6 Lab: Trace Four Request Outcomes",
+    "text": "4.6 Lab: Trace Four Request Outcomes\n\nServe GET /tasks locally from the task snapshot. Check status, response headers, and body.\nAdd the completion filter and verify that a valid filter changes the list. Send /tasks?done=maybe and check for 400.\nRequest an unknown path. Record the 404 response. Stop the server and repeat the working request to see a connection error.\nUse an invalid copy of the data file in the test environment. Observe the 500 response and confirm that the detail is recorded in the server log. Restore the valid snapshot.\n\nAcceptance check. Given a client error or HTTP status, you can say which stage was reached and where to look next.",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Networks, HTTP, and Web Servers</span>"
+    ]
+  },
+  {
+    "objectID": "04-networks-http-servers.html#review-questions",
+    "href": "04-networks-http-servers.html#review-questions",
+    "title": "4  Networks, HTTP, and Web Servers",
+    "section": "4.7 Review Questions",
+    "text": "4.7 Review Questions\n\nWhat can the client learn from 404 that it can’t learn from a refused connection?\nHow can two URLs use the same handler and produce different results?\nWhy count response bytes instead of text characters?",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Networks, HTTP, and Web Servers</span>"
+    ]
+  },
+  {
+    "objectID": "04-networks-http-servers.html#answer-key",
+    "href": "04-networks-http-servers.html#answer-key",
+    "title": "4  Networks, HTTP, and Web Servers",
+    "section": "4.8 Answer Key",
+    "text": "4.8 Answer Key\n\nThe client received an HTTP response, so a reachable HTTP component processed the request.\nThey can have the same path and different query parameters, such as different values for done.\nThe receiving side reads bytes from the connection. Some characters use more than one byte.",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Networks, HTTP, and Web Servers</span>"
+    ]
+  },
+  {
+    "objectID": "05-api-design-tests.html",
+    "href": "05-api-design-tests.html",
+    "title": "5  API Design and Backend Tests",
+    "section": "",
+    "text": "5.1 Learning Outcomes",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>API Design and Backend Tests</span>"
+    ]
+  },
+  {
+    "objectID": "05-api-design-tests.html#learning-outcomes",
+    "href": "05-api-design-tests.html#learning-outcomes",
+    "title": "5  API Design and Backend Tests",
+    "section": "",
+    "text": "Define an API contract a caller can test.\nSeparate request validation, task rules, and data access.\nTest both the response and the stored state after a request.",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>API Design and Backend Tests</span>"
+    ]
+  },
+  {
+    "objectID": "05-api-design-tests.html#the-contract-between-client-and-server",
+    "href": "05-api-design-tests.html#the-contract-between-client-and-server",
+    "title": "5  API Design and Backend Tests",
+    "section": "5.2 The Contract Between Client and Server",
+    "text": "5.2 The Contract Between Client and Server\nAn API contract describes what a caller sends and what it can infer from the reply. Include methods, paths, accepted fields, response shapes, and expected errors. A stable contract lets you change file storage to a database without making clients change how they call your service.\n\n\n\n\n\n\n\n\nRequest\nSuccessful response\nTypical client error\n\n\n\n\nGET /tasks\n200 and a JSON array\n400 for an invalid filter\n\n\nPOST /tasks\n201 with the new task and a Location header\n400 for a missing or blank title, 415 for an unsupported body type\n\n\nGET /tasks/3\n200 and one task\n404 for an absent task\n\n\nPATCH /tasks/3\n200 and the updated task\n400 when done is text instead of a boolean\n\n\nDELETE /tasks/3\n204 with an empty body\n404 for an absent task\n\n\n\nA safe operation such as GET does not ask the server to change the resource. Idempotency concerns the intended effect of repeating an operation. Setting done to true twice has the same effect as setting it once. Deleting an existing task twice can give 204 and then 404 while leaving the task absent both times. Repeating a creation request usually creates two records unless you define a way to recognize a retry.",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>API Design and Backend Tests</span>"
+    ]
+  },
+  {
+    "objectID": "05-api-design-tests.html#worked-example-create-a-task",
+    "href": "05-api-design-tests.html#worked-example-create-a-task",
+    "title": "5  API Design and Backend Tests",
+    "section": "5.3 Worked Example: Create a Task",
+    "text": "5.3 Worked Example: Create a Task\ncheck that the request body is JSON\nparse it and require a nonblank title\ncreate a task with a new ID and done = false\nsave the task successfully\nreturn 201 with the saved task and its location\nHTTP parsing and validation happen at the boundary. The rule that a title must contain text applies even when a task comes from a terminal command or import, so put the rule somewhere both callers can use. The store is responsible for actually saving the change. Send 201 only once the storage operation succeeds.\nUse consistent error fields that a client can read, such as code and message. A stable code lets a client react to the error. A message gives the person a useful explanation. Handle an unexpected storage error at the service boundary, record diagnostic detail on the server, and avoid putting internal paths or credentials in the reply. Keep the contract simple enough that an error can be tested with a concrete request.",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>API Design and Backend Tests</span>"
+    ]
+  },
+  {
+    "objectID": "05-api-design-tests.html#worked-example-three-levels-of-tests",
+    "href": "05-api-design-tests.html#worked-example-three-levels-of-tests",
+    "title": "5  API Design and Backend Tests",
+    "section": "5.4 Worked Example: Three Levels of Tests",
+    "text": "5.4 Worked Example: Three Levels of Tests\n\nRule test. Call the title validator with spaces and expect rejection. It should run without a server or database.\nStorage test. Write a task to a fresh test store, reopen the store, and check that the record is still there. This verifies behavior that replacing storage with fake values would miss.\nHTTP test. Send a request through the actual router using a test client or local server. Check the status, response body, and what a later read sees. This covers whether the layers are connected correctly.\n\nFor a blank title sent to POST /tasks, begin with an empty store, send the request, expect 400 with the documented error code, then read GET /tasks and expect an empty array. The last assertion catches a handler that reports failure after it has already written data. Use a fresh test store per case so a test passes when run alone.",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>API Design and Backend Tests</span>"
+    ]
+  },
+  {
+    "objectID": "05-api-design-tests.html#compatible-changes-and-conditional-updates",
+    "href": "05-api-design-tests.html#compatible-changes-and-conditional-updates",
+    "title": "5  API Design and Backend Tests",
+    "section": "5.5 Compatible Changes and Conditional Updates",
+    "text": "5.5 Compatible Changes and Conditional Updates\nA change can be safe for the server and still surprise an existing caller. Adding an optional field is often compatible when readers ignore fields they do not recognize. Changing a numeric ID to an object, renaming a status field, or requiring a new input can break working clients. Keep a representative older request and response in a contract test and run it against the new server.\nAn update can also be well formed and stale. Two people open the same task at version 7. Alice changes the title first. Ben has version 7 in his form and sends a different title. An HTTP precondition can tell the server to accept Ben’s edit only if it still has the version he saw.\n\n5.5.1 Step-by-Step Example: Reject a Stale Edit\n\nBoth callers read GET /tasks/42 and receive the strong entity tag \"v7\".\nAlice sends PATCH /tasks/42 with If-Match: \"v7\". The server matches that version at the write, stores the update, and returns the new version \"v8\".\nBen sends another PATCH with If-Match: \"v7\". The precondition fails. The server returns 412 Precondition Failed and leaves Alice’s edit in place.\nBen fetches version 8, reviews the change, and decides whether to submit a new edit. Test the returned status and the final task content.\n\nUse an atomic version check when writing the row. If a handler reads the version and writes later without checking it again, two requests can pass the same precondition. Use 409 Conflict for a rule conflict such as claiming an already-claimed task. 412 describes the failure of a request precondition such as If-Match. HTTP Semantics, RFC 9110",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>API Design and Backend Tests</span>"
+    ]
+  },
+  {
+    "objectID": "05-api-design-tests.html#test-the-boundary-around-an-input",
+    "href": "05-api-design-tests.html#test-the-boundary-around-an-input",
+    "title": "5  API Design and Backend Tests",
+    "section": "5.6 Test the Boundary Around an Input",
+    "text": "5.6 Test the Boundary Around an Input\nFor each field, choose one ordinary value, one value on a permitted boundary, one just outside it, and one of the wrong type. For a title limited to 200 characters after trimming, test 1, 200, and 201 characters as well as whitespace and a number. Keep separate examples for malformed JSON and valid JSON with invalid values. In a route test, check that invalid input gets the documented error and leaves no partial state.",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>API Design and Backend Tests</span>"
+    ]
+  },
+  {
+    "objectID": "05-api-design-tests.html#lab-complete-and-verify-the-task-api",
+    "href": "05-api-design-tests.html#lab-complete-and-verify-the-task-api",
+    "title": "5  API Design and Backend Tests",
+    "section": "5.7 Lab: Complete and Verify the Task API",
+    "text": "5.7 Lab: Complete and Verify the Task API\n\nImplement the routes in the contract with your chosen server library.\nSend a creation request, follow the Location header, and verify that the new record matches the returned body.\nVerify that a request with \"done\": \"false\" gets an error. Read the task afterward to confirm the stored value did not change.\nPut the task rule tests and HTTP tests under version control. Intentionally remove the title rule, confirm a test fails, and restore the rule.\nSimulate a write failure in a test store. Verify the client does not get 201 and that you can investigate the failure through a log or test record.\n\nAcceptance check. Each documented operation has a success example and a failure example. Tests can run independently and detect an incorrect change to stored state.",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>API Design and Backend Tests</span>"
+    ]
+  },
+  {
+    "objectID": "05-api-design-tests.html#review-questions",
+    "href": "05-api-design-tests.html#review-questions",
+    "title": "5  API Design and Backend Tests",
+    "section": "5.8 Review Questions",
+    "text": "5.8 Review Questions\n\nWhy does idempotency allow two retries to receive different statuses?\nWhat can an HTTP test catch that a rule test alone can’t?\nWhen may the server return 201 Created?",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>API Design and Backend Tests</span>"
+    ]
+  },
+  {
+    "objectID": "05-api-design-tests.html#answer-key",
+    "href": "05-api-design-tests.html#answer-key",
+    "title": "5  API Design and Backend Tests",
+    "section": "5.9 Answer Key",
+    "text": "5.9 Answer Key\n\nIt describes the effect on the resource. Repeating deletion still leaves the task absent.\nIt can catch incorrect routing, JSON handling, status codes, and whether the rule is actually used before a write.\nAfter the service successfully creates the task and can give the client the promised record or location.",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>API Design and Backend Tests</span>"
+    ]
+  },
+  {
+    "objectID": "06-relational-databases-sql.html",
+    "href": "06-relational-databases-sql.html",
+    "title": "6  Relational Databases and SQL",
+    "section": "",
+    "text": "6.1 Learning Outcomes",
+    "crumbs": [
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Relational Databases and SQL</span>"
+    ]
+  },
+  {
+    "objectID": "06-relational-databases-sql.html#learning-outcomes",
+    "href": "06-relational-databases-sql.html#learning-outcomes",
+    "title": "6  Relational Databases and SQL",
+    "section": "",
+    "text": "Model relationships and express their rules as database constraints.\nRead joins and use bound parameters for query values.\nMove existing data through a migration and verify it.",
+    "crumbs": [
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Relational Databases and SQL</span>"
+    ]
+  },
+  {
+    "objectID": "06-relational-databases-sql.html#tables-relationships-and-invariants",
+    "href": "06-relational-databases-sql.html#tables-relationships-and-invariants",
+    "title": "6  Relational Databases and SQL",
+    "section": "6.2 Tables, Relationships, and Invariants",
+    "text": "6.2 Tables, Relationships, and Invariants\nA table describes one kind of thing. A row describes one instance, and columns hold its named facts. A task belongs to a project. Keep the project name on the project row and store its ID on each task. Renaming the project then requires one change.\nAn invariant is a rule you intend to keep true as the system changes. Each task has a unique ID, and each task points to an existing project. A primary key gives the first rule. A foreign key gives the second. You can also require a title and restrict values with checks. The application can offer clearer validation messages, while the database protects the rule for every writer that uses the database.\nBefore choosing a deletion rule, say what it means to a user. Deleting a project might be blocked while it contains tasks, or it might remove those tasks too. Implement the policy deliberately and test it on a copy. This course assumes projects remain while the tasks are in use.",
+    "crumbs": [
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Relational Databases and SQL</span>"
+    ]
+  },
+  {
+    "objectID": "06-relational-databases-sql.html#worked-example-define-and-query-two-tables",
+    "href": "06-relational-databases-sql.html#worked-example-define-and-query-two-tables",
+    "title": "6  Relational Databases and SQL",
+    "section": "6.3 Worked Example: Define and Query Two Tables",
+    "text": "6.3 Worked Example: Define and Query Two Tables\nThe SQL illustrates the schema. Use your relational database’s supported types, generated ID syntax, and connection requirements. For this example, the application supplies IDs.\nCREATE TABLE projects (\n    id INTEGER PRIMARY KEY,\n    name VARCHAR(200) NOT NULL,\n    CHECK (CHAR_LENGTH(TRIM(name)) &gt; 0)\n);\n\nCREATE TABLE tasks (\n    id INTEGER PRIMARY KEY,\n    project_id INTEGER NOT NULL REFERENCES projects(id),\n    title VARCHAR(200) NOT NULL,\n    done BOOLEAN NOT NULL DEFAULT FALSE,\n    CHECK (CHAR_LENGTH(TRIM(title)) &gt; 0)\n);\nA join uses the relationship to bring data from both tables into one result. Here, :project_id represents a bound value. The exact placeholder syntax belongs to your database driver.\nSELECT tasks.id, tasks.title, projects.name\nFROM tasks\nJOIN projects ON projects.id = tasks.project_id\nWHERE tasks.project_id = :project_id\n  AND tasks.done = FALSE\nORDER BY tasks.id;\nBind values with the database library’s parameter API so the driver sends the SQL structure and input separately. A title containing an apostrophe is still one value. If the caller can choose a sort column, map its choice to an allowed column name in your code. Bind parameters for data values, and choose SQL identifiers from known options.\nAn index gives the database another way to find rows. An index on (project_id, done, id) can help this query find one project’s unfinished tasks in ID order. It also occupies space and must be maintained when indexed values change. A query plan reveals whether the database actually chose the index. Chapter 11 uses plans to measure a change.",
+    "crumbs": [
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Relational Databases and SQL</span>"
+    ]
+  },
+  {
+    "objectID": "06-relational-databases-sql.html#migrating-a-live-data-model",
+    "href": "06-relational-databases-sql.html#migrating-a-live-data-model",
+    "title": "6  Relational Databases and SQL",
+    "section": "6.4 Migrating a Live Data Model",
+    "text": "6.4 Migrating a Live Data Model\nA migration is an ordered change to schema or data. Record which changes ran so you can start a new database and upgrade an older one. Before importing the JSON snapshot, record IDs, the next ID, completion flags, and a row count. Insert tasks into a known project in a transaction. If the database generates IDs, advance its generator or use an equivalent allocation strategy that honors the snapshot’s next ID before the first new write.\nA later migration might make a new column required. First add the column in a form compatible with old rows, fill existing values, and check them. Then enforce the rule. When two application versions can run at once, make each intermediate schema usable by both before removing old fields. Practice on a database copy and have a restore procedure ready.",
+    "crumbs": [
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Relational Databases and SQL</span>"
+    ]
+  },
+  {
+    "objectID": "06-relational-databases-sql.html#join-shape-cardinality-and-missing-rows",
+    "href": "06-relational-databases-sql.html#join-shape-cardinality-and-missing-rows",
+    "title": "6  Relational Databases and SQL",
+    "section": "6.5 Join Shape, Cardinality, and Missing Rows",
+    "text": "6.5 Join Shape, Cardinality, and Missing Rows\nThe relation between projects and tasks is one to many. The relation between projects and members is many to many. That second relation needs a membership table with a composite key such as (project_id, user_id). The same user can belong to several projects, and the same project can have several users, while each pair appears once.\nSuppose project 1 has two tasks and project 2 has none. An inner join from projects to tasks returns two rows for project 1 and no row for project 2. A left join returns the two rows plus a row for project 2 with a missing task. This query keeps empty projects and counts only task IDs.\nSELECT project.id, COUNT(task.id) AS task_count\nFROM projects AS project\nLEFT JOIN tasks AS task ON task.project_id = project.id\nGROUP BY project.id\nORDER BY project.id;\nTest it with those two projects. You should see counts of 2 and 0. COUNT(*) would count the placeholder row for project 2 as one. If you join tasks and members through the same project, each task can be paired with each member. Two tasks and three members yield six rows. Count each relation separately before combining its totals, or use a grouping strategy that matches the question.",
+    "crumbs": [
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Relational Databases and SQL</span>"
+    ]
+  },
+  {
+    "objectID": "06-relational-databases-sql.html#new-constraints-on-existing-data",
+    "href": "06-relational-databases-sql.html#new-constraints-on-existing-data",
+    "title": "6  Relational Databases and SQL",
+    "section": "6.6 New Constraints on Existing Data",
+    "text": "6.6 New Constraints on Existing Data\nStoring a project name on each task makes it easy for old copies to disagree after a rename. Store shared facts once when they belong to one entity. If you later copy a value to speed up a query, write down how copies are refreshed and what a stale one means.\n\n6.6.1 Step-by-Step Example: Give Every Task a Priority\n\nAdd a priority column that old app versions can still omit.\nBackfill existing rows in small groups if necessary. Verify that every task has a value from your chosen set.\nDeploy code that supplies a value on every new task. Wait until earlier writers have been replaced or are compatible.\nMake the column required and add the database check. Test both an allowed value and a prohibited one.\nBefore relying on rollback, check whether the previous app can still create rows under the stricter schema. Use a compatible default or keep a rollout plan that accounts for the change.",
+    "crumbs": [
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Relational Databases and SQL</span>"
+    ]
+  },
+  {
+    "objectID": "06-relational-databases-sql.html#lab-move-task-storage-to-a-database",
+    "href": "06-relational-databases-sql.html#lab-move-task-storage-to-a-database",
+    "title": "6  Relational Databases and SQL",
+    "section": "6.7 Lab: Move Task Storage to a Database",
+    "text": "6.7 Lab: Move Task Storage to a Database\n\nCreate the tables with an ordered migration and seed a project.\nImport the task snapshot, then compare IDs, flags, counts, and the next generated ID.\nUse SQL for the existing API operations while keeping response shapes stable.\nTry an invalid project reference, a duplicate ID, and a title with a quote. Check which operations should fail and which should work.\nRun the unfinished-task join with two projects and verify it returns records only for the requested project.\n\nAcceptance check. The API tests pass on a fresh database. The import keeps existing IDs, and the database rejects records that violate the relationship.",
+    "crumbs": [
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Relational Databases and SQL</span>"
+    ]
+  },
+  {
+    "objectID": "06-relational-databases-sql.html#review-questions",
+    "href": "06-relational-databases-sql.html#review-questions",
+    "title": "6  Relational Databases and SQL",
+    "section": "6.8 Review Questions",
+    "text": "6.8 Review Questions\n\nWhy is the task’s project ID enough to retrieve the project name?\nWhat changes when an index is added to a busy table?\nWhat should you verify before making a new column required?",
+    "crumbs": [
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Relational Databases and SQL</span>"
+    ]
+  },
+  {
+    "objectID": "06-relational-databases-sql.html#answer-key",
+    "href": "06-relational-databases-sql.html#answer-key",
+    "title": "6  Relational Databases and SQL",
+    "section": "6.9 Answer Key",
+    "text": "6.9 Answer Key\n\nThe foreign key identifies the project row, and the join can read its current name.\nLookups may get cheaper. Writes have more data structures to maintain, and the index takes space.\nExisting rows have valid values, and the running applications can write the new required field.",
+    "crumbs": [
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Relational Databases and SQL</span>"
+    ]
+  },
+  {
+    "objectID": "07-authentication-authorization.html",
+    "href": "07-authentication-authorization.html",
+    "title": "7  Authentication and Authorization",
+    "section": "",
+    "text": "7.1 Learning Outcomes",
+    "crumbs": [
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Authentication and Authorization</span>"
+    ]
+  },
+  {
+    "objectID": "07-authentication-authorization.html#learning-outcomes",
+    "href": "07-authentication-authorization.html#learning-outcomes",
+    "title": "7  Authentication and Authorization",
+    "section": "",
+    "text": "Separate proof of identity from permission to act on a resource.\nDesign a session and apply project membership to every task operation.\nVerify access boundaries using two accounts and known fixture data.",
+    "crumbs": [
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Authentication and Authorization</span>"
+    ]
+  },
+  {
+    "objectID": "07-authentication-authorization.html#identity-and-proof",
+    "href": "07-authentication-authorization.html#identity-and-proof",
+    "title": "7  Authentication and Authorization",
+    "section": "7.2 Identity and Proof",
+    "text": "7.2 Identity and Proof\nAuthentication answers “Who is making this request?” A service can verify a password at sign-in, or rely on an established identity provider. If your application manages passwords, use a maintained password hashing library and its documented settings. Store the password verifier it produces. Keep raw passwords out of databases, diagnostics, and test fixtures. Set up test accounts through a controlled fixture or registration flow. Use a generic sign-in error so the response does not reveal which accounts exist. OWASP Password Storage Cheat Sheet\nA session lets the service recognize subsequent requests. In a server-side session design, the browser holds a random session identifier while the server keeps the account, expiry, and revocation state. Each request looks up that identifier. A signed session token can carry limited information verified by the server, but its expiry and revocation behavior require an explicit design. Signing provides integrity. It does not hide the token’s contents. Avoid putting private account data in it.\nFor a browser session, serve it over HTTPS and set cookie attributes that match your app. Secure restricts transmission to secure connections and HttpOnly limits access from browser scripts. A suitable SameSite policy and an established CSRF protection integration cover cross-site request risks for cookie-authenticated writes. Issue a new session on sign-in, expire sessions, and define what logout removes or revokes. Keep session secrets in the deployment’s secret store. OWASP Session Management Cheat Sheet · OWASP CSRF Prevention Cheat Sheet",
+    "crumbs": [
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Authentication and Authorization</span>"
+    ]
+  },
+  {
+    "objectID": "07-authentication-authorization.html#permission-on-each-resource",
+    "href": "07-authentication-authorization.html#permission-on-each-resource",
+    "title": "7  Authentication and Authorization",
+    "section": "7.3 Permission on Each Resource",
+    "text": "7.3 Permission on Each Resource\nAuthorization answers “May this person perform this action on this resource?” For the task service, a project member may manage its tasks. A signed-in user who is not a member has no access. The interface may hide private projects, but the server still needs to enforce that boundary on every request.\nRepresent membership with a table containing project_id and user_id, and require that pair to be unique. To read a task, bind the requested task ID and the authenticated account ID.\nSELECT task.id, task.title, task.done\nFROM tasks AS task\nJOIN project_members AS member ON member.project_id = task.project_id\nWHERE task.id = :task_id\n  AND member.user_id = :signed_in_user_id;\nA signed-out API caller receives 401. An authenticated caller with no visible row receives 404 in this course, giving the same outcome for a private task as an absent task. Use the account established by the session when deciding access. Treat any submitted account ID as input data, never as proof of who sent the request.\nPut the membership condition in reads and mutations. Check the project on creation and check both projects if a task moves. If the application can change roles or revoke membership while requests are running, document which changes must be observed immediately and use transaction and locking rules that fit that promise. Test the agreed behavior with overlapping requests. OWASP Authorization Cheat Sheet",
+    "crumbs": [
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Authentication and Authorization</span>"
+    ]
+  },
+  {
+    "objectID": "07-authentication-authorization.html#worked-example-check-the-access-matrix",
+    "href": "07-authentication-authorization.html#worked-example-check-the-access-matrix",
+    "title": "7  Authentication and Authorization",
+    "section": "7.4 Worked Example: Check the Access Matrix",
+    "text": "7.4 Worked Example: Check the Access Matrix\n\n\n\n\n\n\n\n\n\nCaller\nTheir own project\nShared project\nAnother user’s private project\n\n\n\n\nSigned out\n401\n401\n401\n\n\nAlice\nRead and write\nRead and write\n404\n\n\nBen\nRead and write\nRead and write\n404\n\n\n\nWrite one scenario for each boundary. For an unauthorized update, first read the fixture as its owner, then submit the denied update as the other user, then read it again as the owner. A response code alone cannot show that the write was prevented. Repeat the pattern for deletion and test that list filters use the same membership rules as direct lookups.",
+    "crumbs": [
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Authentication and Authorization</span>"
+    ]
+  },
+  {
+    "objectID": "07-authentication-authorization.html#permissions-change-over-time",
+    "href": "07-authentication-authorization.html#permissions-change-over-time",
+    "title": "7  Authentication and Authorization",
+    "section": "7.5 Permissions Change Over Time",
+    "text": "7.5 Permissions Change Over Time\nProject membership defines which project a user can access. Roles can refine what a member may do. Imagine that a viewer can read tasks, an editor can change them, and an owner can manage memberships. Put these actions in a small policy matrix before writing checks. A role has meaning within a project. Changing a project ID in a request must not carry an editor role from one project to another.\n\n\n\n\n\n\nflowchart LR\n    R[\"Request\"] --&gt; S{\"Session valid?\"}\n    S --&gt;|Yes| P{\"Allowed action in this project?\"}\n    S --&gt;|No| U[\"Reject unauthenticated request\"]\n    P --&gt;|Yes| T[\"Read or change task\"]\n    P --&gt;|No| D[\"Reject without changing data\"]\n\n\n\n\n\n\n\n7.5.1 Step-by-Step Example: Revoke a Project Membership\n\nAlice signs in and reads a task in a shared project. Her session identifies the account and the membership grants access.\nAn owner removes Alice from the project while her browser stays open.\nAlice’s browser still displays the previous result and may submit an edit. Resolve her current membership at the server before authorizing that edit.\nThe service denies the edit and Ben, who remains a member, verifies that the task is unchanged. If the service has a cache, test the same failed request with the cache populated.\nDecide what an operation already in progress is allowed to do at the moment of revocation. If the product needs stronger ordering, verify membership and perform the sensitive write within a transaction with a locking or version rule that coordinates with membership changes.",
+    "crumbs": [
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Authentication and Authorization</span>"
+    ]
+  },
+  {
+    "objectID": "07-authentication-authorization.html#session-lifetime-and-audit-records",
+    "href": "07-authentication-authorization.html#session-lifetime-and-audit-records",
+    "title": "7  Authentication and Authorization",
+    "section": "7.6 Session Lifetime and Audit Records",
+    "text": "7.6 Session Lifetime and Audit Records\nConsider what should happen when a user logs out, changes a password, or loses a device. A server-side session can usually be revoked by changing its backing record. A signed session token can still be valid until expiry unless a revocation or revalidation mechanism checks additional state. Define the behavior and test it with the old credential after each operation.\nAn audit entry explains who performed a sensitive action, on which resource, when it was recorded, and what result occurred. Record the verified account, project, action, and request ID for membership changes. Keep audit log access limited and avoid including session secrets. General request logs help debug traffic. Audit records answer questions about changes to access and data.",
+    "crumbs": [
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Authentication and Authorization</span>"
+    ]
+  },
+  {
+    "objectID": "07-authentication-authorization.html#lab-add-sessions-and-project-access",
+    "href": "07-authentication-authorization.html#lab-add-sessions-and-project-access",
+    "title": "7  Authentication and Authorization",
+    "section": "7.7 Lab: Add Sessions and Project Access",
+    "text": "7.7 Lab: Add Sessions and Project Access\n\nSet up two accounts, separate private projects, and one shared project. Use an established session or identity library.\nVerify sign-in, expiry or logout behavior, and browser protection for state-changing requests.\nTest reads, creation, updates, and deletion in projects the caller can access. Then test the private project matrix.\nRemove a test user’s membership while their session remains active. Check that a new request follows the updated membership.\nReview one request log. Check that it contains enough context to investigate access decisions without exposing credentials or session identifiers.\n\nAcceptance check. Membership applies to each operation, denied writes leave data unchanged, and an active session alone never grants access to a private task.",
+    "crumbs": [
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Authentication and Authorization</span>"
+    ]
+  },
+  {
+    "objectID": "07-authentication-authorization.html#review-questions",
+    "href": "07-authentication-authorization.html#review-questions",
+    "title": "7  Authentication and Authorization",
+    "section": "7.8 Review Questions",
+    "text": "7.8 Review Questions\n\nWhat does a valid session establish?\nWhy must authorization run even when the caller knows a correct task ID?\nWhich access test demonstrates that a failed response had no side effect?",
+    "crumbs": [
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Authentication and Authorization</span>"
+    ]
+  },
+  {
+    "objectID": "07-authentication-authorization.html#answer-key",
+    "href": "07-authentication-authorization.html#answer-key",
+    "title": "7  Authentication and Authorization",
+    "section": "7.9 Answer Key",
+    "text": "7.9 Answer Key\n\nIt associates the request with an authenticated user subject to the session’s validity rules.\nAn ID names the resource. Membership decides whether this account can act on it.\nRead the record as an allowed user before and after the denied request, and compare the stored value.",
+    "crumbs": [
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Authentication and Authorization</span>"
+    ]
+  },
+  {
+    "objectID": "08-deployment-logs-recovery.html",
+    "href": "08-deployment-logs-recovery.html",
+    "title": "8  Deployment, Logs, and Recovery",
+    "section": "",
+    "text": "8.1 Learning Outcomes",
+    "crumbs": [
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Deployment, Logs, and Recovery</span>"
+    ]
+  },
+  {
+    "objectID": "08-deployment-logs-recovery.html#learning-outcomes",
+    "href": "08-deployment-logs-recovery.html#learning-outcomes",
+    "title": "8  Deployment, Logs, and Recovery",
+    "section": "",
+    "text": "Describe how traffic reaches a running service and how that service is configured.\nUse logs, metrics, traces, and health checks to narrow a failure.\nRestore data and estimate how much time or data was lost.",
+    "crumbs": [
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Deployment, Logs, and Recovery</span>"
+    ]
+  },
+  {
+    "objectID": "08-deployment-logs-recovery.html#from-a-terminal-process-to-a-service",
+    "href": "08-deployment-logs-recovery.html#from-a-terminal-process-to-a-service",
+    "title": "8  Deployment, Logs, and Recovery",
+    "section": "8.2 From a Terminal Process to a Service",
+    "text": "8.2 From a Terminal Process to a Service\nA deployed application has a predictable way to start, receive requests, and restart when it stops. A usual request path is browser → HTTPS entry point → application server → database. The entry point can route traffic, handle TLS, and enforce request limits. The application server calls your task handler. The database holds task state on durable storage.\nKeep the program and its environment separate. The same build can run against test or live data with different connection settings, secrets, and timeouts. Define the configuration values it needs and fail startup if required values are missing. Apply schema changes in a controlled step. Keep the previous application build available, and check whether it can still run against the upgraded schema before depending on a rollback.\nUse a process supervisor or hosting service to start the program after a restart. During shutdown, stop accepting new work and give in-flight requests a bounded time to finish. Decide what happens if that time expires. A worker should finish or release its work according to the job’s retry rules. Restarting a process restores execution. Restoring a database restores data.",
+    "crumbs": [
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Deployment, Logs, and Recovery</span>"
+    ]
+  },
+  {
+    "objectID": "08-deployment-logs-recovery.html#worked-example-distinguish-liveness-readiness-and-user-success",
+    "href": "08-deployment-logs-recovery.html#worked-example-distinguish-liveness-readiness-and-user-success",
+    "title": "8  Deployment, Logs, and Recovery",
+    "section": "8.3 Worked Example: Distinguish Liveness, Readiness, and User Success",
+    "text": "8.3 Worked Example: Distinguish Liveness, Readiness, and User Success\nA liveness check asks if the process is alive and able to answer. A readiness check asks if this instance can currently handle traffic. If the database goes down, the API may remain live and become unready. Restarting every healthy process while a shared dependency is failing can make recovery harder. A separate user-facing check exercises a representative operation and shows whether the service actually delivers what users expect.\n\n\n\n\n\n\n\nSignal\nQuestion it can answer\n\n\n\n\nStructured log\nWhat happened to request r-0183?\n\n\nMetric\nHow many write requests failed in the last five minutes?\n\n\nTrace\nWhich step consumed most of the time for this one request?\n\n\nExternal check\nCan a caller reach the service and complete a basic operation?\n\n\n\nGenerate or validate a request ID at the entry point and propagate it through the parts of the request you control. Record route, status, duration, and the ID in logs. For traced calls, represent each step as a span with timing and a parent. A slow trace might reveal 30 milliseconds in the handler and 850 milliseconds waiting for a database connection. Counts and timing distributions tell you whether that experience is typical or isolated. Keep credentials, raw session identifiers, and private payloads out of diagnostic data.",
+    "crumbs": [
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Deployment, Logs, and Recovery</span>"
+    ]
+  },
+  {
+    "objectID": "08-deployment-logs-recovery.html#worked-example-set-recovery-targets",
+    "href": "08-deployment-logs-recovery.html#worked-example-set-recovery-targets",
+    "title": "8  Deployment, Logs, and Recovery",
+    "section": "8.4 Worked Example: Set Recovery Targets",
+    "text": "8.4 Worked Example: Set Recovery Targets\nA backup is a copy from which you can recover. A replica is a running copy used to serve or take over work. An accidental deletion can reach replicas too. Keep backups with a separate retention and recovery plan.\nRecovery point objective, or RPO, is how much recent data the service can tolerate losing. Recovery time objective, or RTO, is how long restoring service can take. At 14:00 a database becomes unusable. The latest usable backup is from 13:45. If the restored database is ready at 14:20, the recovery point is 15 minutes behind the failure and recovery took 20 minutes. If the target was at most five minutes of data loss, this procedure missed its target.\nChoose the database’s consistent backup method. Keep the backup outside the failure domain of the service. Practice restoring into a separate database. Start a test instance against it and check a known project, a membership rule, and a task that existed at the backup point. Record the backup timestamp and the measured recovery time.",
+    "crumbs": [
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Deployment, Logs, and Recovery</span>"
+    ]
+  },
+  {
+    "objectID": "08-deployment-logs-recovery.html#roll-out-a-compatible-change",
+    "href": "08-deployment-logs-recovery.html#roll-out-a-compatible-change",
+    "title": "8  Deployment, Logs, and Recovery",
+    "section": "8.5 Roll Out a Compatible Change",
+    "text": "8.5 Roll Out a Compatible Change\nA rolling deployment replaces instances gradually. During the rollout, old and new processes may share the database and receive requests. A schema change that removes a field while an old instance still needs it can cause intermittent failures that disappear on retries to new instances.\n\n\n\n\n\n\nflowchart LR\n    A[\"Add compatible schema\"] --&gt; B[\"Deploy updated instances\"]\n    B --&gt; C[\"Verify both versions during rollout\"]\n    C --&gt; D[\"Remove obsolete fields later\"]\n\n\n\n\n\n\n\n8.5.1 Step-by-Step Example: Rename a Field\n\nAdd the replacement field while keeping the old one. Backfill current data and check it.\nDeploy a version that can read the new value or fall back to the old one. Plan how writes keep both representations compatible during transition.\nExercise read and write requests across both app versions. Watch errors by version. If the updated app fails, revert the app while the old schema path still works.\nOnce every writer and reader can use the new field and rollback no longer depends on the old one, schedule cleanup in a separate change.\n\nA small trial deployment can route a fraction of traffic to the new version. Pick an observation window and a rollback trigger before it starts. Compare like-for-like requests, because a version receiving different traffic may naturally show different error rates.",
+    "crumbs": [
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Deployment, Logs, and Recovery</span>"
+    ]
+  },
+  {
+    "objectID": "08-deployment-logs-recovery.html#service-level-indicators-and-an-error-budget",
+    "href": "08-deployment-logs-recovery.html#service-level-indicators-and-an-error-budget",
+    "title": "8  Deployment, Logs, and Recovery",
+    "section": "8.6 Service-Level Indicators and an Error Budget",
+    "text": "8.6 Service-Level Indicators and an Error Budget\nA service-level indicator is a measured outcome. For this application, use the fraction of eligible task writes that complete successfully. Define eligible requests and decide which errors count before measuring. A service-level objective sets a target for that indicator over a window. If the target is 99.9% out of 10,000 eligible writes, the error budget is 10 failed writes. Seven failures leave a budget of three for the same window.\nUse operational signals together. A spike in errors after a deploy suggests checking when the failures began and which version served them. A high failure rate with no matching application logs points toward the edge or routing. A clean liveness response while writes fail calls for a dependency or user-facing check. A useful incident note records the observed symptom, its start and end times, what was restored, and any follow-up check still needed.",
+    "crumbs": [
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Deployment, Logs, and Recovery</span>"
+    ]
+  },
+  {
+    "objectID": "08-deployment-logs-recovery.html#lab-deploy-and-rehearse-recovery",
+    "href": "08-deployment-logs-recovery.html#lab-deploy-and-rehearse-recovery",
+    "title": "8  Deployment, Logs, and Recovery",
+    "section": "8.7 Lab: Deploy and Rehearse Recovery",
+    "text": "8.7 Lab: Deploy and Rehearse Recovery\n\nStart the API in a test deployment with a stable address and persistent database. Use HTTPS at its entry point.\nCreate a task, restart the application process, and verify that the task survives.\nDisconnect the test application from its database. Compare liveness, readiness, and the client’s response. Find a failed request in the logs by ID.\nRecover the database connection. Then make and restore a backup into a separate database and prove that the service reads correct records from it.\nState the RPO and RTO you aimed for, and compare them with what the exercise demonstrated.\n\nAcceptance check. You can show a process restart, a traceable request failure, and a successful restore with timings and a recovery point.",
+    "crumbs": [
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Deployment, Logs, and Recovery</span>"
+    ]
+  },
+  {
+    "objectID": "08-deployment-logs-recovery.html#review-questions",
+    "href": "08-deployment-logs-recovery.html#review-questions",
+    "title": "8  Deployment, Logs, and Recovery",
+    "section": "8.8 Review Questions",
+    "text": "8.8 Review Questions\n\nWhy can liveness pass when readiness fails?\nWhy restore a backup when the backup command already succeeded?\nWhat differs between the RPO and the RTO?",
+    "crumbs": [
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Deployment, Logs, and Recovery</span>"
+    ]
+  },
+  {
+    "objectID": "08-deployment-logs-recovery.html#answer-key",
+    "href": "08-deployment-logs-recovery.html#answer-key",
+    "title": "8  Deployment, Logs, and Recovery",
+    "section": "8.9 Answer Key",
+    "text": "8.9 Answer Key\n\nThe process can answer even while a dependency required for normal traffic is unavailable.\nA restore checks that the chosen file, credentials, database, schema, and application can work together.\nRPO concerns the acceptable loss of recent data. RTO concerns the acceptable time before service is restored.",
+    "crumbs": [
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Deployment, Logs, and Recovery</span>"
+    ]
+  },
+  {
+    "objectID": "09-transactions-concurrency.html",
+    "href": "09-transactions-concurrency.html",
+    "title": "9  Transactions and Concurrent Requests",
+    "section": "",
+    "text": "9.1 Learning Outcomes",
+    "crumbs": [
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Transactions and Concurrent Requests</span>"
+    ]
+  },
+  {
+    "objectID": "09-transactions-concurrency.html#learning-outcomes",
+    "href": "09-transactions-concurrency.html#learning-outcomes",
+    "title": "9  Transactions and Concurrent Requests",
+    "section": "",
+    "text": "Reproduce a race with two requests or two database connections.\nPlace an invariant in a write so the database can enforce it under competition.\nDistinguish atomicity, durability, isolation, and application correctness.",
+    "crumbs": [
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Transactions and Concurrent Requests</span>"
+    ]
+  },
+  {
+    "objectID": "09-transactions-concurrency.html#a-race-in-four-steps",
+    "href": "09-transactions-concurrency.html#a-race-in-four-steps",
+    "title": "9  Transactions and Concurrent Requests",
+    "section": "9.2 A Race in Four Steps",
+    "text": "9.2 A Race in Four Steps\nA task starts unclaimed. Alice reads it. Ben reads it before Alice writes. Each observes that it is free. Alice writes her ID, then Ben writes his. If the application allows both unconditional writes, the final record contains Ben’s ID while both callers may have heard that they succeeded. This is a lost update.\nA transaction groups operations. Atomicity means the group commits together or rolls back. Durability concerns whether a committed change survives failures covered by the database’s guarantees. Isolation describes what competing transactions can observe and which interleavings are allowed. A consistency rule for this application is that there is at most one winner. It takes a correct write, a constraint, or a suitable isolation and retry strategy to enforce that rule.",
+    "crumbs": [
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Transactions and Concurrent Requests</span>"
+    ]
+  },
+  {
+    "objectID": "09-transactions-concurrency.html#worked-example-put-the-condition-in-the-update",
+    "href": "09-transactions-concurrency.html#worked-example-put-the-condition-in-the-update",
+    "title": "9  Transactions and Concurrent Requests",
+    "section": "9.3 Worked Example: Put the Condition in the Update",
+    "text": "9.3 Worked Example: Put the Condition in the Update\nUPDATE tasks\nSET claimed_by = :user_id\nWHERE id = :task_id\n  AND claimed_by IS NULL\n  AND EXISTS (\n      SELECT 1\n      FROM project_members\n      WHERE project_members.project_id = tasks.project_id\n        AND project_members.user_id = :user_id\n  );\nThe condition and write describe one operation. Use the changed-row count or the database’s equivalent to tell whether this statement made the claim. In the usual relational implementation, conflicting writes serialize on the row, or one transaction gets a conflict that must be handled. Check precisely what your engine and isolation level guarantee.\nTry it using two connections. Leave transaction A open after the update. Run the competing update in B. Observe whether B waits, aborts, or returns no changed row. Then commit A and verify the final claimant. Reset the fixture and roll A back instead. If the engine aborts B, rerun the full attempt after handling the conflict. Return an application-level conflict for a task that the caller can see but that is already claimed. Preserve the project access rule when the caller cannot see it.\nFor changes across several rows, a transaction can group the task update and its audit row. Record success once the transaction commits. If the audit insert fails, roll the claim back. A slow network call inside the transaction can keep locks open unnecessarily and still cannot make the remote effect part of the database commit.",
+    "crumbs": [
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Transactions and Concurrent Requests</span>"
+    ]
+  },
+  {
+    "objectID": "09-transactions-concurrency.html#isolation-locks-and-multi-row-rules",
+    "href": "09-transactions-concurrency.html#isolation-locks-and-multi-row-rules",
+    "title": "9  Transactions and Concurrent Requests",
+    "section": "9.4 Isolation, Locks, and Multi-Row Rules",
+    "text": "9.4 Isolation, Locks, and Multi-Row Rules\n\nRead committed. A read sees committed data according to the engine’s rules. Two reads inside one transaction may see different committed values.\nSnapshot-based read or repeatable read. A transaction may read from a stable snapshot. The exact anomalies allowed vary by engine and level. A stable snapshot alone can still allow write skew when two transactions read overlapping facts and write different rows.\nSerializable. Committed transactions behave as if there were some serial order. The database may reject a transaction when it cannot preserve that guarantee. The caller must be able to retry the whole attempt from current data.\n\nTo see write skew, use a rule that every project must retain one owner. There are two owners. Two transactions each see two owners and each removes a different one. Both local checks pass. If the database allows both commits, the project has none. Locking a shared project row before checking, expressing the invariant with a suitable database design, or using a serializable transaction with retries are possible fixes. Test the chosen fix on your database.\nLocks can wait and two transactions can deadlock if each holds something the other needs. Acquire shared resources in a consistent order where possible. Retry only failures that are safe to retry and bound the attempts. A retry belongs around the complete transaction, since its earlier reads and decisions may now be stale. PostgreSQL documentation on transaction isolation and anomalies",
+    "crumbs": [
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Transactions and Concurrent Requests</span>"
+    ]
+  },
+  {
+    "objectID": "09-transactions-concurrency.html#step-by-step-lab-trace-two-sessions-one-claim",
+    "href": "09-transactions-concurrency.html#step-by-step-lab-trace-two-sessions-one-claim",
+    "title": "9  Transactions and Concurrent Requests",
+    "section": "9.5 Step-by-Step Lab Trace: Two Sessions, One Claim",
+    "text": "9.5 Step-by-Step Lab Trace: Two Sessions, One Claim\nUse one committed fixture row for task 42 with an empty claimant. Give Alice and Ben access to the project. Open two independent database connections. With PostgreSQL at Read Committed, this trace illustrates how a waiting conditional update checks the row after the first writer commits. Observe what your chosen engine does under the corresponding isolation level. Some engines or isolation levels return a retryable conflict instead. PostgreSQL transaction isolation\n\n\n\n\n\n\nsequenceDiagram\n    participant A as Session A\n    participant D as Task row\n    participant B as Session B\n    A-&gt;&gt;D: Update if unclaimed\n    Note over A,D: Task row is locked by A\n    B-&gt;&gt;D: Update if unclaimed\n    Note over D,B: B waits for A\n    A-&gt;&gt;D: Commit Alice's claim\n    D--&gt;&gt;B: Condition now false, zero rows changed\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nStep\nSession A\nSession B\nConfirm using a fresh read\n\n\n\n\n1\nBegin and read task 42\nBegin and read task 42\nTask is unclaimed\n\n\n2\nRun the conditional update and pause before commit\nStill open\nA separate reader sees the committed state, or waits according to the engine\n\n\n3\nKeep the transaction open\nRun the same update for Ben\nB waits or the database reports a conflict\n\n\n4\nCommit\nObserve the result or retry a retryable conflict\nAlice is the sole claimant\n\n\n5\nStart a fresh case, then roll A back instead of committing\nObserve or retry B\nBen can win because Alice’s update was rolled back\n\n\n\nTreat the changed-row count as provisional until commit. Add a forced rollback after A reports an affected row in its own session and verify that the HTTP handler never sends a winning response before commit. For a classroom walkthrough, have learners predict the fresh read in each row before revealing it.",
+    "crumbs": [
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Transactions and Concurrent Requests</span>"
+    ]
+  },
+  {
+    "objectID": "09-transactions-concurrency.html#optimistic-version-checks-and-pessimistic-locks",
+    "href": "09-transactions-concurrency.html#optimistic-version-checks-and-pessimistic-locks",
+    "title": "9  Transactions and Concurrent Requests",
+    "section": "9.6 Optimistic Version Checks and Pessimistic Locks",
+    "text": "9.6 Optimistic Version Checks and Pessimistic Locks\nA row version makes the stale-edit rule from Chapter 5 enforceable at the database. The client carries the version it read. The update compares that version and increments it in the same write.\nUPDATE tasks\nSET title = :new_title, version = version + 1\nWHERE id = :task_id\n  AND version = :expected_version;\nApply the project authorization condition from the claim query as well. If the visible row now has a newer version, a stale update changes zero rows. This is optimistic concurrency. It tries the write and handles conflict if it occurs. A pessimistic lock takes a lock before reading the data needed for a decision, so competing changes to the locked resource must wait. Use a documented engine primitive and keep the transaction short.\nDifferent failure outcomes call for different reactions. A stale edit is new information for the user to review. A transient serialization failure can be retried by rerunning the entire transaction if the operation is safe to repeat. A deadlock can happen when one transaction locks task A then asks for task B while another locks B then asks for A. An engine can abort one to break the cycle. Acquiring locks in the same order reduces that risk.\n\n9.6.1 Step-by-Step Example: Prevent Write Skew\n\nTwo members, Nina and Lee, are both owners of a project. The rule requires at least one owner.\nIn two separate transactions, each person reads the list and sees the other owner. Nina removes herself. Lee removes himself. They update different membership rows.\nIf the isolation level allows both commits, the project has no owner. The writes do not overwrite each other, but together they break the rule.\nIn a second run, make both paths lock the same project row before checking owner count, or choose serializable transactions with retry. After the first removal, the other attempt must be reevaluated. At least one owner remains.",
+    "crumbs": [
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Transactions and Concurrent Requests</span>"
+    ]
+  },
+  {
+    "objectID": "09-transactions-concurrency.html#lab-prove-one-claim-wins",
+    "href": "09-transactions-concurrency.html#lab-prove-one-claim-wins",
+    "title": "9  Transactions and Concurrent Requests",
+    "section": "9.7 Lab: Prove One Claim Wins",
+    "text": "9.7 Lab: Prove One Claim Wins\n\nReproduce a lost update using a test-only unconditional write. Record both replies and the final row.\nImplement the conditional update and the access rule. Send two authenticated requests together using separate connections.\nAfter resolving any retryable transaction conflict, verify one success and one expected application conflict.\nAdd an audit row inside the same transaction. Force its insert to fail and verify the claim is rolled back.\nDraw the two-owner write skew timeline. Test or explain how your database design prevents it.\n\nAcceptance check. The final claimant matches the sole successful response. An audit failure does not leave a claim without its audit row.",
+    "crumbs": [
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Transactions and Concurrent Requests</span>"
+    ]
+  },
+  {
+    "objectID": "09-transactions-concurrency.html#review-questions",
+    "href": "09-transactions-concurrency.html#review-questions",
+    "title": "9  Transactions and Concurrent Requests",
+    "section": "9.8 Review Questions",
+    "text": "9.8 Review Questions\n\nWhy can two separate checks read the same old state?\nWhat makes write skew different from the lost update in the example?\nWhy retry a whole transaction instead of its final statement?",
+    "crumbs": [
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Transactions and Concurrent Requests</span>"
+    ]
+  },
+  {
+    "objectID": "09-transactions-concurrency.html#answer-key",
+    "href": "09-transactions-concurrency.html#answer-key",
+    "title": "9  Transactions and Concurrent Requests",
+    "section": "9.9 Answer Key",
+    "text": "9.9 Answer Key\n\nNeither transaction may have committed a change at the time of those reads.\nWrite skew can break a rule across multiple rows even when the transactions update different rows.\nEarlier reads and decisions may no longer be valid. A fresh attempt must evaluate the rule again.",
+    "crumbs": [
+      "<span class='chapter-number'>9</span>  <span class='chapter-title'>Transactions and Concurrent Requests</span>"
+    ]
+  },
+  {
+    "objectID": "10-background-jobs-retries.html",
+    "href": "10-background-jobs-retries.html",
+    "title": "10  Background Jobs, Retries, and Duplicate Requests",
+    "section": "",
+    "text": "10.1 Learning Outcomes",
+    "crumbs": [
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Background Jobs, Retries, and Duplicate Requests</span>"
+    ]
+  },
+  {
+    "objectID": "10-background-jobs-retries.html#learning-outcomes",
+    "href": "10-background-jobs-retries.html#learning-outcomes",
+    "title": "10  Background Jobs, Retries, and Duplicate Requests",
+    "section": "",
+    "text": "Separate accepting work from finishing it.\nExplain what happens when an API request or a job is attempted twice.\nDesign retries, leases, and durable job transitions around concrete failure cases.",
+    "crumbs": [
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Background Jobs, Retries, and Duplicate Requests</span>"
+    ]
+  },
+  {
+    "objectID": "10-background-jobs-retries.html#what-the-api-promises",
+    "href": "10-background-jobs-retries.html#what-the-api-promises",
+    "title": "10  Background Jobs, Retries, and Duplicate Requests",
+    "section": "10.2 What the API Promises",
+    "text": "10.2 What the API Promises\nA browser asks the task service to create a reminder. The service can record that request and return 202 Accepted with a job ID before a worker creates the reminder. The job must be durable before the API confirms acceptance. If the client needs to find out what happened, expose a status endpoint and check project membership there as you would for the task itself.\nA queue usually decouples the arrival rate of requests from the speed of a worker. It gives the work a place to wait. If new work arrives faster than workers can complete it for an extended period, the backlog grows and reminders become late. Measure queue depth, the age of the oldest eligible job, and the failure rate. The number of jobs alone can hide whether one job has been stuck for hours.",
+    "crumbs": [
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Background Jobs, Retries, and Duplicate Requests</span>"
+    ]
+  },
+  {
+    "objectID": "10-background-jobs-retries.html#duplicate-submissions-and-duplicate-delivery",
+    "href": "10-background-jobs-retries.html#duplicate-submissions-and-duplicate-delivery",
+    "title": "10  Background Jobs, Retries, and Duplicate Requests",
+    "section": "10.3 Duplicate Submissions and Duplicate Delivery",
+    "text": "10.3 Duplicate Submissions and Duplicate Delivery\nThere are two opportunities to repeat the work. First, a caller may retry after the API commits but loses its reply. Let the client send an idempotency key. Store it with the caller, operation, and a description of the request, under a unique constraint. A matching retry gets the existing job and result. A conflicting payload with the same key is rejected. Document how long keys are retained, and check access even when returning an earlier result.\nSecond, a worker may handle the same job again after losing its acknowledgment. In an at-least-once design, replay is expected. Give the effect a stable identity so the worker can tell whether it already happened.",
+    "crumbs": [
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Background Jobs, Retries, and Duplicate Requests</span>"
+    ]
+  },
+  {
+    "objectID": "10-background-jobs-retries.html#worked-example-one-database-effect-per-job",
+    "href": "10-background-jobs-retries.html#worked-example-one-database-effect-per-job",
+    "title": "10  Background Jobs, Retries, and Duplicate Requests",
+    "section": "10.4 Worked Example: One Database Effect per Job",
+    "text": "10.4 Worked Example: One Database Effect per Job\nFor an in-app reminder, both the effect and the job status can live in the same database. Use a unique constraint on reminders.job_id. The operation that takes a runnable job must claim it in a way other workers respect, such as a transactional row lock. Check your database’s primitives. This pseudocode describes one transaction.\nbegin transaction\nclaim one runnable job so another worker cannot process it concurrently\nif there is a job:\n    create the reminder if its job ID is not already present\n    mark the job complete\ncommit transaction\nA crash before commit rolls back both changes. A retry after commit finds an existing reminder or a complete job. In either case the durable outcome is one reminder. If task deletion can happen at the same time, define whether a deleted task cancels the job or prevents deletion while a reminder is pending. Make that relationship explicit in the transaction and schema.\nAn email or webhook call crosses a system boundary. The local transaction can’t undo a message that a provider already accepted. A timeout leaves an ambiguous result. If the provider offers an idempotency key, send a stable key for the same logical effect, and learn its retention and response semantics. Otherwise record enough information to reconcile the outcome or send it for review. Define when another attempt is acceptable before retrying blindly.",
+    "crumbs": [
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Background Jobs, Retries, and Duplicate Requests</span>"
+    ]
+  },
+  {
+    "objectID": "10-background-jobs-retries.html#leases-backoff-and-poison-jobs",
+    "href": "10-background-jobs-retries.html#leases-backoff-and-poison-jobs",
+    "title": "10  Background Jobs, Retries, and Duplicate Requests",
+    "section": "10.5 Leases, Backoff, and Poison Jobs",
+    "text": "10.5 Leases, Backoff, and Poison Jobs\nLong jobs often claim work in a short transaction and process it outside the transaction. A lease makes that claim expire so a job can be reassigned after a worker disappears. Imagine worker A pauses, its lease expires, and worker B takes over. A may wake up and still think it owns the job. At the writing boundary, check an ever-increasing lease version or equivalent claim token before accepting completion. A lease does not make the outside effect safe to repeat. Apply idempotency there as well.\nRetry a transient failure after increasing delays with some randomness, so many jobs do not return at once. Cap attempts and keep a failed job state with an inspectable reason. A malformed job that fails every time should stop consuming worker capacity. Record how it can be repaired, abandoned, or replayed safely. Treat a job that has simply waited a long time differently from one that has attempted and failed repeatedly.",
+    "crumbs": [
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Background Jobs, Retries, and Duplicate Requests</span>"
+    ]
+  },
+  {
+    "objectID": "10-background-jobs-retries.html#job-states-and-ownership",
+    "href": "10-background-jobs-retries.html#job-states-and-ownership",
+    "title": "10  Background Jobs, Retries, and Duplicate Requests",
+    "section": "10.6 Job States and Ownership",
+    "text": "10.6 Job States and Ownership\nName the transitions around the job so a status endpoint can explain what happened. A scheduled job may wait until its due time. A running job has an owner and may have a lease. A retry can make it eligible again. Failed and complete jobs need different recovery procedures.\n\n\n\n\n\n\nflowchart LR\n    Q[\"Scheduled\"] --&gt;|\"Due time reached\"| R[\"Ready\"]\n    R --&gt;|\"Worker claims job\"| W[\"Running\"]\n    W --&gt;|\"Effect recorded\"| C[\"Complete\"]\n    W --&gt;|\"Temporary error or expired lease\"| T[\"Waiting to retry\"]\n    T --&gt;|\"Retry time arrives\"| R\n    W --&gt;|\"Permanent error or attempts exhausted\"| F[\"Failed\"]\n\n\n\n\n\n\n\n10.6.1 Step-by-Step Example: Detect an Obsolete Worker\n\nWorker A claims job 17 with lease version 4. It pauses before writing the result.\nThe lease expires. Worker B acquires version 5 and begins a replacement attempt.\nWorker A resumes and tries to finish with version 4. The job store checks the current version inside the completion write and rejects A’s stale claim.\nIf A already contacted an external provider, rejecting the local write cannot undo that contact. Both attempts need the same operation ID at the provider if the provider can deduplicate it.\nRecord job age and repeated attempts. A long-running job might need lease renewal, a job timeout, or smaller units of work. Test each against a stopped worker.",
+    "crumbs": [
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Background Jobs, Retries, and Duplicate Requests</span>"
+    ]
+  },
+  {
+    "objectID": "10-background-jobs-retries.html#acknowledge-work-at-the-right-point",
+    "href": "10-background-jobs-retries.html#acknowledge-work-at-the-right-point",
+    "title": "10  Background Jobs, Retries, and Duplicate Requests",
+    "section": "10.7 Acknowledge Work at the Right Point",
+    "text": "10.7 Acknowledge Work at the Right Point\nIf you acknowledge a message before doing its work, a worker crash between the steps can lose the job. If you acknowledge after the effect, a crash between the effect and acknowledgment can lead to replay. For the in-app reminder, commit the effect and completion record together and make duplicate delivery safe. For a message broker, delete or acknowledge the delivered message only after durable completion. For effects outside the database, document what a lost reply means and how you reconcile it.",
+    "crumbs": [
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Background Jobs, Retries, and Duplicate Requests</span>"
+    ]
+  },
+  {
+    "objectID": "10-background-jobs-retries.html#lab-interrupt-replay-and-recover-work",
+    "href": "10-background-jobs-retries.html#lab-interrupt-replay-and-recover-work",
+    "title": "10  Background Jobs, Retries, and Duplicate Requests",
+    "section": "10.8 Lab: Interrupt, Replay, and Recover Work",
+    "text": "10.8 Lab: Interrupt, Replay, and Recover Work\n\nSubmit a job twice with the same idempotency key and payload. Expect the same job ID. Repeat with a different payload and expect a conflict.\nProcess a job, make it eligible for replay in the test environment, and verify that the reminder count remains one.\nStop a worker before commit. Restart it and verify that the original job can be picked up and completed.\nSimulate a lease expiring before the first worker returns. If your design uses leases, confirm that an obsolete worker cannot mark a newer attempt complete.\nSimulate a temporary dependency error and a permanent validation error. Show how retry scheduling and final job state differ.\n\nAcceptance check. You can demonstrate one job for a retried API request, one reminder for a replayed job, and recovery when a worker disappears.",
+    "crumbs": [
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Background Jobs, Retries, and Duplicate Requests</span>"
+    ]
+  },
+  {
+    "objectID": "10-background-jobs-retries.html#review-questions",
+    "href": "10-background-jobs-retries.html#review-questions",
+    "title": "10  Background Jobs, Retries, and Duplicate Requests",
+    "section": "10.9 Review Questions",
+    "text": "10.9 Review Questions\n\nWhy wait for a durable queue write before responding 202?\nHow is a repeated submission different from a replayed job?\nWhat can go wrong if an original worker wakes after another worker takes its lease?",
+    "crumbs": [
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Background Jobs, Retries, and Duplicate Requests</span>"
+    ]
+  },
+  {
+    "objectID": "10-background-jobs-retries.html#answer-key",
+    "href": "10-background-jobs-retries.html#answer-key",
+    "title": "10  Background Jobs, Retries, and Duplicate Requests",
+    "section": "10.10 Answer Key",
+    "text": "10.10 Answer Key\n\nAcceptance should survive the API process stopping immediately after the response.\nOne starts at the API boundary and can create multiple job records. The other repeats processing of an existing job.\nThe old worker may attempt to publish stale results. A checked claim version can protect the local write, and idempotency is still needed for external effects.",
+    "crumbs": [
+      "<span class='chapter-number'>10</span>  <span class='chapter-title'>Background Jobs, Retries, and Duplicate Requests</span>"
+    ]
+  },
+  {
+    "objectID": "11-performance-caching-load.html",
+    "href": "11-performance-caching-load.html",
+    "title": "11  Performance, Caching, and Load",
+    "section": "",
+    "text": "11.1 Learning Outcomes",
+    "crumbs": [
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Performance, Caching, and Load</span>"
+    ]
+  },
+  {
+    "objectID": "11-performance-caching-load.html#learning-outcomes",
+    "href": "11-performance-caching-load.html#learning-outcomes",
+    "title": "11  Performance, Caching, and Load",
+    "section": "",
+    "text": "Measure latency, throughput, errors, and saturation for a stated workload.\nExplain how a query plan, a cache, and a connection pool affect a request.\nDesign backpressure so a slow dependency does not exhaust the whole service.",
+    "crumbs": [
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Performance, Caching, and Load</span>"
+    ]
+  },
+  {
+    "objectID": "11-performance-caching-load.html#measure-what-the-caller-experiences",
+    "href": "11-performance-caching-load.html#measure-what-the-caller-experiences",
+    "title": "11  Performance, Caching, and Load",
+    "section": "11.2 Measure What the Caller Experiences",
+    "text": "11.2 Measure What the Caller Experiences\nLatency is how long a request takes. Throughput is the work completed per unit time. Error rate is the share that fails. Saturation shows how close a resource is to its capacity. A saturated connection pool or worker group creates waiting even if the code that finally runs is fast.\nThe median describes a request in the middle of your observations. The 95th percentile, or p95, is a time at or below which roughly 95 percent of observations fall. Record p95 alongside total requests, errors, and concurrent clients. An apparent latency improvement that comes from fast error responses can hide a worse service. State how you counted failures in your latency results and report them separately.\nA load test with a fixed number of clients that wait for each response can send fewer requests as the server slows. A test that schedules requests at a fixed rate can show what happens when real traffic keeps arriving during trouble. In either case, record offered load and work actually completed. Start with small test traffic against an environment you control and increase it gradually.",
+    "crumbs": [
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Performance, Caching, and Load</span>"
+    ]
+  },
+  {
+    "objectID": "11-performance-caching-load.html#worked-example-find-the-cost-of-a-task-page",
+    "href": "11-performance-caching-load.html#worked-example-find-the-cost-of-a-task-page",
+    "title": "11  Performance, Caching, and Load",
+    "section": "11.3 Worked Example: Find the Cost of a Task Page",
+    "text": "11.3 Worked Example: Find the Cost of a Task Page\nSuppose a project has many thousands of tasks, and the user wants the next 50 unfinished tasks. Use a stable sort and a cursor tied to the last result, here :after_id. Validate the cursor and check project access on every request. A generic SQL form is:\nSELECT id, title\nFROM tasks\nWHERE project_id = :project_id\n  AND done = FALSE\n  AND id &gt; :after_id\nORDER BY id\nFETCH FIRST 50 ROWS ONLY;\nUse your engine’s supported row-limit syntax and query-plan tool. A plan can tell you whether the engine scanned the entire table, walked an index, or sorted rows. Compare the estimated plan with observed work if your database can report both. An index on (project_id, done, id) is a candidate here. A database with support for filtered indexes might instead index (project_id, id) just for unfinished rows. Both changes have a maintenance cost. If the test table is small, a scan may be the right choice.\nOffset pagination asks the database to skip earlier rows. A growing offset can make late pages cost more, and inserting or deleting ahead of the offset can shift rows between requests. Cursor pagination uses the last seen sort key. Include a unique tie-breaker when sorting by a value shared by many tasks. A cursor keeps pages bounded. For a view that must be stable across edits, decide how to provide a snapshot or what weaker behavior you can document.",
+    "crumbs": [
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Performance, Caching, and Load</span>"
+    ]
+  },
+  {
+    "objectID": "11-performance-caching-load.html#caches-pools-and-backpressure",
+    "href": "11-performance-caching-load.html#caches-pools-and-backpressure",
+    "title": "11  Performance, Caching, and Load",
+    "section": "11.4 Caches, Pools, and Backpressure",
+    "text": "11.4 Caches, Pools, and Backpressure\nA cache saves a result for later reuse. Give it a key that includes every input that changes the result, such as project, filter, and cursor. Check project access before returning it. Decide how a task update invalidates related entries, how old a cached result may be, and what happens when a popular entry expires. If many requests try to rebuild it together, you can share a refresh or spread out expiration times. Check the cache hit rate and request latency before assuming the added state is helping.\nA connection pool limits and reuses database connections. A service with four instances and ten connections per instance can open up to 40 from those pools. Leave database capacity for other clients and maintenance. Measure time waiting for a pooled connection and time using it. If a queue grows during an outage, use a bounded wait and a finite queue. Return an appropriate error once the service can no longer honor its deadline. Rate limits control how much work one caller can submit. Backpressure limits admitted work when the system cannot complete it at the current rate.\nA time budget belongs to the whole request. If the client will wait two seconds, an internal dependency call with a five-second timeout can keep doing work long after that client left. Pass remaining time down the request path when supported. Bound retry attempts inside the same budget. Use a load test to see whether your service recovers when traffic drops or continues doing obsolete work.",
+    "crumbs": [
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Performance, Caching, and Load</span>"
+    ]
+  },
+  {
+    "objectID": "11-performance-caching-load.html#connect-arrival-rate-to-time-spent-waiting",
+    "href": "11-performance-caching-load.html#connect-arrival-rate-to-time-spent-waiting",
+    "title": "11  Performance, Caching, and Load",
+    "section": "11.5 Connect Arrival Rate to Time Spent Waiting",
+    "text": "11.5 Connect Arrival Rate to Time Spent Waiting\nIn a stable system, the average number of requests present equals the average completion rate times the average time in the system. This is Little’s Law. If a measured service completes 40 requests per second and requests spend an average of 0.25 seconds in it, expect about 10 requests in the system on average. Use matching boundaries for all three numbers. Include waiting time if the count includes requests waiting. During a growing backlog, a short measurement need not describe a stable state. Little, A Proof for the Queuing Formula L = λW\n\n\n\n\n\n\nflowchart LR\n    A[\"Arriving requests\"] --&gt; Q[\"Wait for application capacity\"]\n    Q --&gt; W[\"Request handler\"]\n    W --&gt; P[\"Wait for database connection\"]\n    P --&gt; D[\"Database execution\"]\n    D --&gt; R[\"Response\"]\n\n\n\n\n\n\n\n11.5.1 Step-by-Step Example: Find the Queue That Inflates p95\n\nIn the baseline run, p95 is 90 ms end to end. A trace near that latency shows 10 ms waiting for a connection, 60 ms of query work, and 20 ms elsewhere in the request.\nAt a higher offered load, p95 is 420 ms. A trace near that latency shows 330 ms waiting for a connection, 65 ms in the query, and 25 ms elsewhere.\nCheck pool utilization and database capacity. The traces point to a queue before the query. A larger pool might help if the database has headroom. If it is already overloaded, use bounded admission or reduce the work that holds connections.\nRepeat with the same offered load. Compare successful throughput, failures, queue wait, and recovery after the burst.\n\nA p95 for each component cannot generally be added to get total p95. Slow component observations may come from different requests. Add durations from one trace when explaining that trace, and compare distributions across the complete test run.",
+    "crumbs": [
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Performance, Caching, and Load</span>"
+    ]
+  },
+  {
+    "objectID": "11-performance-caching-load.html#warm-caches-hot-keys-and-overload-recovery",
+    "href": "11-performance-caching-load.html#warm-caches-hot-keys-and-overload-recovery",
+    "title": "11  Performance, Caching, and Load",
+    "section": "11.6 Warm Caches, Hot Keys, and Overload Recovery",
+    "text": "11.6 Warm Caches, Hot Keys, and Overload Recovery\nA warm cache contains the popular entries already read. A cold cache leaves much more work for the database. Measure both if a restart or redeploy can clear the cache. Test a skewed workload as well as a uniform one. One busy project can concentrate enough writes or reads on a single resource to dominate latency.\nDuring a burst, a service can reject excess work early and still complete accepted work within its budget. Plot or record throughput, rejection rate, and p95 at each step up and back down. If p95 stays high after the burst ends, inspect the queues and active timeouts. A large backlog can take time to drain even while current arrivals return to normal.",
+    "crumbs": [
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Performance, Caching, and Load</span>"
+    ]
+  },
+  {
+    "objectID": "11-performance-caching-load.html#lab-locate-a-bottleneck-and-measure-one-change",
+    "href": "11-performance-caching-load.html#lab-locate-a-bottleneck-and-measure-one-change",
+    "title": "11  Performance, Caching, and Load",
+    "section": "11.7 Lab: Locate a Bottleneck and Measure One Change",
+    "text": "11.7 Lab: Locate a Bottleneck and Measure One Change\n\nSeed a database with a realistic mix of projects and tasks, including one large project. Measure one page request with a stated number of clients and a fixed data set.\nRecord p50, p95, completed requests per second, error count, and the query plan. If you can, split total time into queue or pool wait, database work, and application work.\nMake one change and repeat under the same conditions. Run several trials and record whether the cache was warm or cold.\nIncrease traffic on your own test instance until you see queuing or rejected work. Then reduce it. Check how quickly latency and error rate return to normal.\nIf using a cache, test a write followed by a read and a project membership removal followed by a cached read.\n\nAcceptance check. Your before-and-after comparisons use a stated workload. You can explain why the change helped or why the evidence was inconclusive.",
+    "crumbs": [
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Performance, Caching, and Load</span>"
+    ]
+  },
+  {
+    "objectID": "11-performance-caching-load.html#review-questions",
+    "href": "11-performance-caching-load.html#review-questions",
+    "title": "11  Performance, Caching, and Load",
+    "section": "11.8 Review Questions",
+    "text": "11.8 Review Questions\n\nWhy can throughput go up while p95 gets worse?\nWhat happens when you enlarge an application pool and the database is already saturated?\nHow can a fixed-client load test hide a slowdown?",
+    "crumbs": [
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Performance, Caching, and Load</span>"
+    ]
+  },
+  {
+    "objectID": "11-performance-caching-load.html#answer-key",
+    "href": "11-performance-caching-load.html#answer-key",
+    "title": "11  Performance, Caching, and Load",
+    "section": "11.9 Answer Key",
+    "text": "11.9 Answer Key\n\nMore work may finish per second while the higher workload makes individual requests wait longer.\nMore requests may compete inside the database, increasing latency and reducing recovery headroom.\nWaiting clients issue fewer new requests as responses slow, reducing the load exactly when the service is struggling.",
+    "crumbs": [
+      "<span class='chapter-number'>11</span>  <span class='chapter-title'>Performance, Caching, and Load</span>"
+    ]
+  },
+  {
+    "objectID": "12-distributed-systems-architecture.html",
+    "href": "12-distributed-systems-architecture.html",
+    "title": "12  Distributed Systems, Clocks, and Consensus",
+    "section": "",
+    "text": "12.1 Learning Outcomes",
+    "crumbs": [
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Distributed Systems, Clocks, and Consensus</span>"
+    ]
+  },
+  {
+    "objectID": "12-distributed-systems-architecture.html#learning-outcomes",
+    "href": "12-distributed-systems-architecture.html#learning-outcomes",
+    "title": "12  Distributed Systems, Clocks, and Consensus",
+    "section": "",
+    "text": "Reason about partial failure and explain why a timeout leaves the remote outcome unknown.\nChoose between wall clocks, monotonic clocks, and logical clocks for different tasks.\nPredict which replica reads can be stale and identify the consistency guarantee a user needs.\nTrace a Raft election and log commit through a leader failure and a network partition.\nExplain what quorum, CAP, and the FLP result say about progress and correctness.\nChoose a transaction or messaging boundary for a change involving more than one service.",
+    "crumbs": [
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Distributed Systems, Clocks, and Consensus</span>"
+    ]
+  },
+  {
+    "objectID": "12-distributed-systems-architecture.html#independent-processes-and-partial-failure",
+    "href": "12-distributed-systems-architecture.html#independent-processes-and-partial-failure",
+    "title": "12  Distributed Systems, Clocks, and Consensus",
+    "section": "12.2 Independent Processes and Partial Failure",
+    "text": "12.2 Independent Processes and Partial Failure\nIn the earlier chapters, one API process handled all requests. Run two API processes and put a load balancer in front of them. Both use the same database. A separate worker reads reminder jobs. Each process has its own memory. If an API instance disappears, another instance can answer new requests using the shared data. If the database disappears, both application instances can remain alive and still be unable to serve task reads or writes. Redundancy at one layer leaves dependencies at other layers.\nBrowser ── HTTPS entry point ── API A ──┐\n                          └─── API B ──┼── task database\n                              Worker ──┘\nA system can fail partly because the processes and links fail independently. A machine can stop, pause for a long time, or lose contact with only some of its peers. A network partition separates groups that can still communicate internally. A slow link can look the same as a broken link for the duration of a request. A timeout tells the caller when to stop waiting. To distinguish a command that never arrived from one that committed before its reply was lost, the caller needs durable evidence such as a recorded operation ID.\nStart a design with its failure model. The consensus example below assumes processes can crash and that messages can be delayed or lost. It assumes replicas follow the protocol and retain required state across restart. A model that allows participants to send dishonest or contradictory messages needs different protocols and assumptions.\nWrite down two separate goals:\n\nSafety. Two users never both receive confirmation that they won the same exclusive claim.\nLiveness. When enough replicas can communicate and the service is healthy, a submitted claim eventually gets a result.\n\nDuring a partition, it can be appropriate for a service to preserve safety by making some callers wait or return an unavailable response. That choice should be visible in the API contract and tested.",
+    "crumbs": [
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Distributed Systems, Clocks, and Consensus</span>"
+    ]
+  },
+  {
+    "objectID": "12-distributed-systems-architecture.html#physical-time-elapsed-time-and-causality",
+    "href": "12-distributed-systems-architecture.html#physical-time-elapsed-time-and-causality",
+    "title": "12  Distributed Systems, Clocks, and Consensus",
+    "section": "12.3 Physical Time, Elapsed Time, and Causality",
+    "text": "12.3 Physical Time, Elapsed Time, and Causality\nA wall clock reports an estimate of calendar time. Use it for display, audit timestamps, and reminders scheduled for a date and time. Two machines can disagree about the time, and clock corrections can move the displayed time. If API A records a send at 10:00:05 and API B records the receipt at 10:00:03, a wall-clock sort makes the reply appear to happen before the send. The log is evidence that the clocks disagree, given the known message relationship.\nA monotonic clock measures elapsed time within a process or machine. It is useful for a two-second timeout or for measuring request latency because it does not run backward when the wall clock is corrected. Its reading has no common origin across machines. To pass a request budget, send the remaining duration or use a documented deadline protocol that accounts for clock assumptions. For timed leadership or work leases, make the assumptions about paused processes and clock behavior explicit.\nHappens-before gives a way to talk about causality. An event precedes later events in the same process. Sending a message precedes receiving that message. These relationships can be chained. Two events are concurrent in this model when neither can be ordered before the other by those rules. They can be causally unrelated even if they occurred several seconds apart in wall-clock time. Lamport, Time, Clocks, and the Ordering of Events in a Distributed System\n\n12.3.1 Worked Example: Lamport Clocks and Vector Clocks\nStart two Lamport counters at zero. Increment the local counter for a local event or before sending a message. Include the counter with the message. On receive, take the maximum of the local and incoming counters and add one.\n\n\n\nEvent\nLocal counter after event\n\n\n\n\nA sends a request to B\nA = 1\n\n\nB records an independent event before receiving it\nB = 1\n\n\nA handles an unrelated local event while waiting\nA = 2\n\n\nB receives A’s request carrying 1\nB = 2\n\n\nB sends a reply\nB = 3\n\n\nA receives the reply carrying 3\nA = 4\n\n\n\nIf event X happens before event Y, its Lamport timestamp is smaller. A smaller timestamp alone cannot prove a causal connection. B’s independent event at 1 and A’s waiting event at 2 are concurrent. There is no path along local event order and sent messages that connects either event to the other.\nA vector clock maintains one counter per participant in the simple fixed-participant model. Each process advances its own entry. At receive it merges the two vectors by component-wise maximum, then advances its own entry. Compare two events component by component. If one vector is everywhere less than or equal to the other and smaller somewhere, the first event happened before the second under this model. [2, 0] and [0, 1] are incomparable and capture concurrent updates. [2, 0] precedes [2, 2]. Vector clocks can keep track of causality, and their metadata grows with the set of participants. Neither kind of logical clock makes replicas agree on which claim committed. Mattern, Virtual Time and Global States of Distributed Systems\n\n\n12.3.2 Step-by-Step Example: Reconstruct a Request With Skewed Clocks\nStart with an empty trace. A’s wall clock is eight seconds ahead of B’s. Both processes record their own monotonic durations. The two wall-clock columns below are readings for events at each process, so only the acting process has a reading on each row.\n\n\n\nStep\nEvent\nA wall time\nB wall time\nLamport event number\n\n\n\n\n1\nA sends a task update to B\n10:00:08.000\n—\n1\n\n\n2\nB runs an unrelated local health check\n—\n10:00:00.010\n1\n\n\n3\nB receives A’s update\n—\n10:00:00.040\n2\n\n\n4\nB sends the result\n—\n10:00:00.140\n3\n\n\n5\nA receives the result\n10:00:08.180\n—\n4\n\n\n\n\nSort events by wall time. The receipt appears before the send. This order contradicts the message path.\nDraw an arrow from each send to its receive. Add arrows for local event order within A and within B. The health check precedes B’s receipt. The health check and A’s send are causally concurrent because neither has a path to the other.\nRecompute the Lamport timestamps. B receives a message with value 1 while its counter is 1. It records max(1, 1) + 1 = 2. A receives the reply with 3 while its counter is 1. It records max(1, 3) + 1 = 4.\nFor elapsed time, use one machine’s monotonic readings. If A measured 180 ms from sending to receiving and B measured 100 ms from receiving to replying, about 80 ms was spent outside B’s handler interval. That does not tell you how much of the 80 ms was in each direction.\n\n\n\n\n\n\n\nsequenceDiagram\n    participant A as API A, wall clock ahead\n    participant B as API B\n    A-&gt;&gt;B: Send task update, L=1\n    Note over B: Local health check, L=1, before receipt\n    Note over B: Receive update, L=2\n    B--&gt;&gt;A: Send result, L=3\n    Note over A: Receive result, L=4\n\n\n\n\n\n\n\n\n12.3.3 Step-by-Step Example: Compare Vector Timestamps\nStart both clocks at [0, 0], with components ordered A, B. A performs a local event and sends a message. B records a local event before receiving it.\n\n\n\n\n\n\n\n\nEvent\nVector\nHow it was computed\n\n\n\n\nA changes a local value\n[1, 0]\nIncrement A\n\n\nA sends\n[2, 0]\nIncrement A and attach the vector\n\n\nB records its local event\n[0, 1]\nIncrement B\n\n\nB receives A’s message\n[2, 2]\nMerge [0, 1] and [2, 0] to [2, 1], then increment B\n\n\nB sends a reply\n[2, 3]\nIncrement B and attach the vector\n\n\nA receives B’s reply\n[3, 3]\nMerge [2, 0] and [2, 3] to [2, 3], then increment A\n\n\n\nCompare A’s send [2, 0] with B’s local event [0, 1]. The first vector has a higher A component and a lower B component, so the events are concurrent. Compare both with B’s receipt [2, 2]. Each precedes it.\nClock skew is the difference between displayed times at a moment. Clock drift is a difference in how fast clocks advance. Synchronization can reduce skew, but a system that needs a clock error bound must state how it gets and uses that bound. A worker paused beyond its lease can still resume and attempt a write. A store that checks increasing fencing tokens can reject that outdated writer even if its local clock or timer is misleading.",
+    "crumbs": [
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Distributed Systems, Clocks, and Consensus</span>"
+    ]
+  },
+  {
+    "objectID": "12-distributed-systems-architecture.html#replication-and-what-a-read-can-promise",
+    "href": "12-distributed-systems-architecture.html#replication-and-what-a-read-can-promise",
+    "title": "12  Distributed Systems, Clocks, and Consensus",
+    "section": "12.4 Replication and What a Read Can Promise",
+    "text": "12.4 Replication and What a Read Can Promise\nA replica keeps a copy of some state. With leader-based replication, the leader orders writes and forwards them to followers. Asynchronous replication can let a write finish while some followers still lag. If a follower is promoted before it receives an acknowledged change, that change may be lost under that configuration. Synchronous replication ties acknowledgement to a required set of copies. Check exactly what the replicas acknowledge, such as receipt, persistence, or application, and how failover chooses a new leader.\n\n\n\n\n\n\n\nGuarantee\nWhat it means for the task list\n\n\n\n\nRead your writes\nAfter completing a task successfully, the same user keeps seeing that change in later reads\n\n\nCausal consistency\nIf a note was posted in response to a completed task, readers who see the note also see the task state it depends on\n\n\nEventual convergence\nIf updates stop and messages are delivered, replicas eventually agree under the system’s merge rules\n\n\nLinearizability\nEach operation appears to take effect at one point between its invocation and response. A read that starts after a completed write sees that write or a later one\n\n\n\nThe interface can return the saved task as part of the write response, then use a strong read path or a version barrier on the next read. A follower that is still behind the required version can wait, ask the client to retry, or route the read to a replica that can satisfy the guarantee. This is how a read-your-writes experience can coexist with replicas that normally lag. A consensus-backed log still needs a read protocol that checks leadership and applied progress before serving a linearizable read.\nFor an exclusive task claim, a last-write-wins merge can make replicas converge after a network split. It cannot undo two successful confirmations already shown to users. That rule calls for an authoritative decision path. A task label or an activity feed may tolerate different ordering and freshness trade-offs. Pick guarantees per operation.",
+    "crumbs": [
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Distributed Systems, Clocks, and Consensus</span>"
+    ]
+  },
+  {
+    "objectID": "12-distributed-systems-architecture.html#consensus-and-the-replicated-log",
+    "href": "12-distributed-systems-architecture.html#consensus-and-the-replicated-log",
+    "title": "12  Distributed Systems, Clocks, and Consensus",
+    "section": "12.5 Consensus and the Replicated Log",
+    "text": "12.5 Consensus and the Replicated Log\nConsensus lets participating processes agree on a decision under stated failure assumptions. A replicated log repeats that agreement for an ordered series of commands. If replicas start with the same data and apply the same deterministic commands in the same order, they produce the same state. A task claim becomes a command like claim task 42 for Alice. Apply the command against the current state. If a later command tries to claim the occupied task, it gets a conflict even if it too was added to the log.\nA quorum is a set large enough to make a decision under the protocol. A majority of three voting replicas is two. A majority of five is three. Any two majorities overlap. The overlap helps carry decision information into a later election. The protocol’s voting and log rules are what make the overlap useful. Having two copies of arbitrary data is insufficient to tell whether a particular entry was safely committed.\n\n12.5.1 Worked Example: Raft Through a Partition\nRaft organizes elections and replication into numbered terms. A candidate requests votes. Each voter grants at most one vote per term and uses the candidate’s log freshness to make that decision. A candidate with a majority becomes leader. The leader appends commands to its log, and followers check the previous index and term before accepting new entries. This matching rule gives them a way to find the shared prefix and repair conflicting uncommitted tails.\n\n\n\n\n\n\n\n\nStep\nWhat happens\nWhat the service can say\n\n\n\n\n1\nA is leader in term 7. It appends Alice’s claim at index 18 and replicates it to B\nA and B form a majority. A can commit this current-term entry, apply it, and return success\n\n\n2\nA loses connectivity to B and C\nA has no majority. It may still believe it is leader for a while, but it cannot commit a new entry on its own\n\n\n3\nB and C can still communicate. B starts a term 8 election and wins\nB has the up-to-date log that includes Alice’s committed claim\n\n\n4\nB replicates a new term 8 entry to C and applies committed entries in order\nThe two replicas preserve Alice’s win. A new claim command for Ben can produce a conflict\n\n\n5\nThe network heals\nA observes the higher term, steps down, and reconciles any divergent uncommitted tail\n\n\n\nRaft’s rule for advancing the commit index by counting replicas applies to entries from the leader’s current term. When such an entry commits, it commits the preceding entries through that index as well. This detail matters when a leader inherits entries from an earlier term. A newly elected leader should serve reads under the protocol’s leadership and applied-state checks. A client retry can still arrive twice after a lost reply, so retain operation identifiers if the service promises deduplication. Ongaro and Ousterhout, In Search of an Understandable Consensus Algorithm\n\n\n12.5.2 Step-by-Step Example: Elect a Leader and Commit the First New Entry\nGive A, B, and C a common log through index 17. A was leader in term 7. A and B have already persisted Alice’s claim at index 18 in term 7. A committed it, but B did not see the commit notification before the partition. C is behind at index 17.\n\n\n\n\n\n\nsequenceDiagram\n    participant A as A, isolated term 7 leader\n    participant B as B, term 8 candidate\n    participant C as C, follower\n    Note over A: Cannot reach a majority\n    B-&gt;&gt;C: Request vote, last entry term 7 index 18\n    C--&gt;&gt;B: Grant vote in term 8\n    Note over B: Self plus C gives two votes\n    B-&gt;&gt;C: Replicate missing index 18 and new term 8 index 19\n    C--&gt;&gt;B: Persisted through index 19\n    Note over B,C: B commits through index 19 and shares commit progress\n\n\n\n\n\n\n\nElection. B times out, increments its term to 8, votes for itself, and asks C to vote. B’s last entry is term 7, index 18, and C’s log ends earlier. C grants its vote if it has not already voted in that term. B now has a majority.\nCatch-up. B tries to send a new entry at index 19. If it names index 18 as the previous entry, C rejects that append because it lacks index 18. B backs up to the matching prefix at index 17 and sends the missing entries.\nCommit. C persists the claim at index 18 and B’s current-term entry at index 19. B already has both. B can advance the commit index through 19, which includes index 18.\nApply. Each replica applies the committed prefix to its local state machine in order as it learns the commit index. Only after the necessary entry is applied can it report the corresponding task result.\nRecovery. A learns of term 8 and steps down. Any conflicting uncommitted entry in its tail can be made to agree with B’s log. Alice’s committed claim remains.\n\nTracking appended, committed, and applied separately explains three different checks. Appended tells you which replica stored an entry. Committed says the protocol has decided that entry. Applied says a replica has updated its local task state based on the entry. The diagram simplifies the catch-up round trip. In the lab table, record the initial rejection before the successful append.\n\n\n12.5.3 Step-by-Step Example: Isolate the Leader One Message Earlier\n\nA appends Alice’s claim at index 18 locally. It is isolated before B or C persists the entry. A cannot acknowledge a successful claim.\nB and C elect B for term 8. Neither of them contains A’s index 18. B appends its own term 8 entry at that index, replicates it to C, and commits it.\nAfter reconnecting, A sees the higher term. Its old uncommitted term 7 entry at index 18 conflicts with the new leader’s term 8 entry and can be replaced.\nAlice’s client uses the original operation ID to look up the outcome or safely repeat the request. If the original had committed but the response was lost, deduplication should return that result. In this branch the original claim never committed and a later attempt can receive a new decision.\n\nNow change the exercise so C asks for a vote while B has an entry from a later term. Voters compare the last log term first, then the index when those terms match. That is how a newer election can protect the necessary log history. Term and index describe log order and authority within the protocol. A wall-clock timestamp on the task cannot replace either. Ongaro and Ousterhout, In Search of an Understandable Consensus Algorithm, ``5.3–5.4\n\n\n12.5.4 What CAP and FLP Tell You\nCAP asks what a replicated service can guarantee during a network partition. If each side must answer every operation successfully as defined by the availability requirement, a read on one side may be unable to learn about a write that completed on the other. The system cannot always provide linearizable reads and writes and that form of availability during the partition. Refusing an exclusive claim on an isolated minority preserves the claim rule and gives up availability for those requests. A read documented as possibly stale can have a different policy. Gilbert and Lynch, Perspectives on the CAP Theorem\nThe FLP result addresses a different question. In a fully asynchronous model with even one possible crash, a deterministic consensus protocol cannot guarantee termination in every allowed execution. Since there is no known bound on delay, a process cannot always know whether a peer stopped or its message is late. Practical protocols aim to preserve safety through delays and make progress when enough peers communicate under suitable timing conditions. Raft uses randomized election timeouts to reduce repeated split votes. A timeout begins an election. A majority vote is what establishes the new leader. Fischer, Lynch, and Paterson, Impossibility of Distributed Consensus with One Faulty Process",
+    "crumbs": [
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Distributed Systems, Clocks, and Consensus</span>"
+    ]
+  },
+  {
+    "objectID": "12-distributed-systems-architecture.html#step-by-step-example-a-partition-splits-five-replicas",
+    "href": "12-distributed-systems-architecture.html#step-by-step-example-a-partition-splits-five-replicas",
+    "title": "12  Distributed Systems, Clocks, and Consensus",
+    "section": "12.6 Step-by-Step Example: A Partition Splits Five Replicas",
+    "text": "12.6 Step-by-Step Example: A Partition Splits Five Replicas\nUse five voting replicas. A, B, and C can talk to each other. D and E can talk to each other. Traffic still reaches the application from both sides. A majority requires three votes. Assume the service follows the consensus protocol and that its timeout and retry behavior are bounded.\n\n\n\n\n\n\nflowchart LR\n    subgraph LEFT[\"Three reachable voters\"]\n        A[\"A\"] &lt;--&gt; B[\"B\"]\n        B &lt;--&gt; C[\"C\"]\n    end\n    subgraph RIGHT[\"Two reachable voters\"]\n        D[\"D\"] &lt;--&gt; E[\"E\"]\n    end\n    B -.- D\n\n\n\n\n\n\n\nBefore the split, D is leader. Both groups may know about earlier committed tasks.\nDuring the split, D hears from E and cannot reach three voters. It can still be running. It must not acknowledge a new exclusive claim with only its side’s copies.\nOn the majority side, A, B, and C can elect a leader and commit new work if they can keep communicating. A caller routed to the other side may need to wait, retry through an entry point that can reach the majority, or receive an unavailable response.\nTry a read on D. A linearizable task read cannot be served as such just because D’s local copy opens. A view explicitly allowed to serve older data could return its previously committed snapshot, subject to the service’s access policy. Give that read an explicit freshness contract.\nHeal the partition. D learns the higher term, returns to follower behavior, and catches up. Check that an acknowledged task claim still has one winner and that the minority did not confirm a second one.\nChange the topology to groups of two, two, and one. No group can form a majority. The nodes may be healthy individually while new exclusive claims remain unavailable until communication improves.\n\n\n\n\n\n\n\n\n\nOperation\nOn the majority side after election\nOn the isolated minority\n\n\n\n\nClaim an unclaimed task\nMay commit and confirm\nCannot confirm without a majority\n\n\nRead with a linearizable guarantee\nMay serve after checking current authority and applied progress\nCannot safely serve from its local copy under that guarantee\n\n\nRead an explicitly stale-tolerant public view\nMay serve within its documented policy\nMay serve if its allowed freshness is met\n\n\nSubmit a retry after a lost reply\nUse the same operation ID and return the stored result if present\nRetry may need to wait or reach the current authority\n\n\n\nIn a tabletop exercise, label each answer as allowed, declined, or unknown. In a real test, retain the client response, the leader term, and the relevant database or log entry. Seeing 503 on the minority is compatible with safety. A 200 for a claim from both sides is evidence that the invariant or the test setup needs investigation.",
+    "crumbs": [
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Distributed Systems, Clocks, and Consensus</span>"
+    ]
+  },
+  {
+    "objectID": "12-distributed-systems-architecture.html#shards-cross-service-changes-and-coordination",
+    "href": "12-distributed-systems-architecture.html#shards-cross-service-changes-and-coordination",
+    "title": "12  Distributed Systems, Clocks, and Consensus",
+    "section": "12.7 Shards, Cross-Service Changes, and Coordination",
+    "text": "12.7 Shards, Cross-Service Changes, and Coordination\nReplication copies the same data. Sharding divides data among different owners. Putting all tasks for one project on one shard can keep that project’s writes together. It can also create a hot shard if one project is much larger than the others. A query across all projects may need to fan out and combine responses from several shards. Choose the shard key from the operations you need to keep together and the load you expect.\nWhen a change spans data owned by separate services, describe what the user can see between the steps. Two-phase commit coordinates an atomic decision across participants. It asks them to prepare, then tells them to commit or abort. Prepared participants can have to wait while the decision is unavailable. Consensus replicates decisions under a different problem statement. It can be used to replicate a coordinator’s decision while the commit protocol still governs the participants.\nFor an eventual workflow, the task service can commit its task change and an outbox event in one local transaction. A relay publishes committed events later. The reminder service deduplicates by event ID and records the effect. If a later business step fails, a compensating action may amend the earlier result. For example, canceling a scheduled reminder can be a new action. It cannot unsend a reminder that a user already received. Keep the task and its exclusive claim inside one data ownership boundary unless you have a reason to change it.",
+    "crumbs": [
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Distributed Systems, Clocks, and Consensus</span>"
+    ]
+  },
+  {
+    "objectID": "12-distributed-systems-architecture.html#lab-draw-the-failure-before-running-it",
+    "href": "12-distributed-systems-architecture.html#lab-draw-the-failure-before-running-it",
+    "title": "12  Distributed Systems, Clocks, and Consensus",
+    "section": "12.8 Lab: Draw the Failure Before Running It",
+    "text": "12.8 Lab: Draw the Failure Before Running It\n\nClocks. Draw two processes with deliberately skewed wall clocks. Send and receive two messages. Label each event with a Lamport counter and identify two events that are concurrent. As a stretch, record their vector clocks.\nConsensus. Use three columns for replicas A, B, and C. Step through the partition above, marking term, log index, and whether the entry is appended, committed, or applied. Try moving the split one step earlier so A is isolated before B has the entry. Explain why A cannot confirm it and how a conflicting uncommitted entry can be replaced.\nApplication failure. Start two API instances with the same database and a separate worker. Stop one API instance, then the worker. Record which requests finish, which fail, and what the durable state contains.\nReplication failure. Use a disposable cluster provided by your database or run a tabletop exercise with the same three-replica log. Compare what happens when one node is isolated with what happens when no side can form a quorum. Label simulated results as such.\nRead guarantees. Model a follower one update behind. Show what the user sees on a stale read immediately after marking a task complete, then show a strong read path or version check that provides the stated experience.\n\nAcceptance check. You can predict which side can commit an exclusive claim, explain why a wall-clock sort can be wrong, and tell a completed decision from an uncommitted or unapplied log entry.",
+    "crumbs": [
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Distributed Systems, Clocks, and Consensus</span>"
+    ]
+  },
+  {
+    "objectID": "12-distributed-systems-architecture.html#review-questions",
+    "href": "12-distributed-systems-architecture.html#review-questions",
+    "title": "12  Distributed Systems, Clocks, and Consensus",
+    "section": "12.9 Review Questions",
+    "text": "12.9 Review Questions\n\nWhich kind of clock should measure request duration? Which is helpful for causal ordering?\nDo Lamport timestamps 3 and 4 prove that the first event caused the second?\nIn a fixed cluster of five voters split into groups of two and three, which side can form a majority?\nWhat changes if a leader appends a claim locally and is isolated before a majority receives it?\nWhy can serving a read from an arbitrary healthy follower break the experience after a successful update?\nWhere does an outbox leave room for duplicate work?",
+    "crumbs": [
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Distributed Systems, Clocks, and Consensus</span>"
+    ]
+  },
+  {
+    "objectID": "12-distributed-systems-architecture.html#answer-key",
+    "href": "12-distributed-systems-architecture.html#answer-key",
+    "title": "12  Distributed Systems, Clocks, and Consensus",
+    "section": "12.10 Answer Key",
+    "text": "12.10 Answer Key\n\nUse a monotonic clock for duration and a logical clock for reasoning about causal order.\nNo. A causal relationship gives increasing timestamps, while increasing timestamps can also label concurrent events.\nThe side with three can form a majority if the voters can communicate and elect a leader under the protocol.\nThe leader cannot commit it on its own. A later leader can replace the uncommitted entry. If the caller lost the reply, it should look up or retry using the same operation identity.\nThe follower may not have received or applied the update. Read your writes requires an appropriate route or a version barrier.\nA relay can publish an event and stop before marking it delivered. On restart it can publish again, so the receiver should deduplicate.",
+    "crumbs": [
+      "<span class='chapter-number'>12</span>  <span class='chapter-title'>Distributed Systems, Clocks, and Consensus</span>"
+    ]
+  },
+  {
+    "objectID": "13-capstone.html",
+    "href": "13-capstone.html",
+    "title": "13  Capstone: Build and Operate a Shared Task Service",
+    "section": "",
+    "text": "13.1 Objective\nBuild a task service that other learners can start, test, and recover using your instructions. Choose your application language, HTTP server, relational database, and deployment tools. The assessment is based on observable behavior, stored results, and your explanation of failure cases.",
+    "crumbs": [
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Capstone: Build and Operate a Shared Task Service</span>"
+    ]
+  },
+  {
+    "objectID": "13-capstone.html#required-behavior",
+    "href": "13-capstone.html#required-behavior",
+    "title": "13  Capstone: Build and Operate a Shared Task Service",
+    "section": "13.2 Required Behavior",
+    "text": "13.2 Required Behavior\n\n\n\n\n\n\n\nArea\nWhat to demonstrate\n\n\n\n\nTasks and projects\nProject members can create, read, complete, and delete tasks\n\n\nAccess checks\nA user outside a project cannot read or change its tasks through lists or direct lookups\n\n\nConcurrent claims\nTwo overlapping claim requests produce one confirmed winner and one recorded claimant\n\n\nBackground work\nA repeated reminder submission and a worker replay leave one job and one reminder for that operation\n\n\nDeployment and recovery\nThe API and worker run independently. A request can be traced and a backup can be restored into a fresh database\n\n\nDistributed reasoning\nYou can explain a clock discrepancy and predict the outcome of a three-node partition using the log and quorum rules",
+    "crumbs": [
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Capstone: Build and Operate a Shared Task Service</span>"
+    ]
+  },
+  {
+    "objectID": "13-capstone.html#project-milestones",
+    "href": "13-capstone.html#project-milestones",
+    "title": "13  Capstone: Build and Operate a Shared Task Service",
+    "section": "13.3 Project Milestones",
+    "text": "13.3 Project Milestones\n\nData model and contract. Build the database from migrations and record the API inputs, results, and errors. Show how you verified that an import preserves IDs and completion flags.\nAccounts and project boundaries. Seed two users, one shared project, and one private project per user. Use separate test sessions to exercise the rights of both people.\nClaims and reminders. Run overlap and replay tests against the same storage engine your deployment uses. Record the final rows along with the responses.\nDeployment and recovery. Give a reviewer reproducible commands for running the API, worker, and tests. Use a test environment with HTTPS and durable storage. Document a known backup recovery point.\nFailure analysis. Stop an application instance or worker, then explain what continued to work. Work through a replica partition and a skewed-clock trace using your own task IDs and timelines.",
+    "crumbs": [
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Capstone: Build and Operate a Shared Task Service</span>"
+    ]
+  },
+  {
+    "objectID": "13-capstone.html#demonstration-script",
+    "href": "13-capstone.html#demonstration-script",
+    "title": "13  Capstone: Build and Operate a Shared Task Service",
+    "section": "13.4 Demonstration Script",
+    "text": "13.4 Demonstration Script\n\nStart from a fresh database and run the migrations. Show the health checks and sign in with both accounts.\nCreate a task in the shared project. Show that both users can read it. Attempt a direct read and write in the other user’s private project. Verify the original data is unchanged.\nStart two claim requests together. Show each response and the final row. Explain what handled the race at the database layer.\nStop the worker, submit a reminder, and verify the job is queued. Repeat the same request with its idempotency key, resume the worker, and replay the job in the test environment. Show the final counts.\nTrigger a controlled request failure. Find the log entry using the request ID. Restore service and verify that a request works again.\nRestore a database backup separately and point a test instance at the restored data. Check one known task and its access rule. Record the recovery time and how current the restored data is.\nDraw a three-replica split. Explain what happens if the leader commits the claim before the split and what happens if it has only appended the entry locally. Choose a read guarantee for the task screen and say how you would test it. A tabletop trace is sufficient for this part.",
+    "crumbs": [
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Capstone: Build and Operate a Shared Task Service</span>"
+    ]
+  },
+  {
+    "objectID": "13-capstone.html#what-to-submit",
+    "href": "13-capstone.html#what-to-submit",
+    "title": "13  Capstone: Build and Operate a Shared Task Service",
+    "section": "13.5 What to Submit",
+    "text": "13.5 What to Submit\n\nSource, migrations, and tests.\nA setup guide with dependencies, sample data, startup commands, and a test command.\nAn API reference and a diagram showing the entry point, API instances, worker, and database.\nA short operations guide with configuration names, log locations, and backup, restore, and restart procedures.\nEvidence from the demonstration. Pair each expected outcome with the response, query, log, or diagram that verifies it.",
+    "crumbs": [
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Capstone: Build and Operate a Shared Task Service</span>"
+    ]
+  },
+  {
+    "objectID": "13-capstone.html#keep-an-evidence-log",
+    "href": "13-capstone.html#keep-an-evidence-log",
+    "title": "13  Capstone: Build and Operate a Shared Task Service",
+    "section": "13.6 Keep an Evidence Log",
+    "text": "13.6 Keep an Evidence Log\nRecord the starting fixture, the change you made, and the observed result. For concurrency, include the status from each caller and the final database row. For a rehearsal, record the expected failure and the actual response. A useful entry for a claim test might read:\n\n\n\n\n\n\n\nItem\nExample evidence\n\n\n\n\nInitial state\nTask 42 belongs to a shared project and has no claimant\n\n\nWhat overlapped\nAlice’s write began, then Ben’s write was submitted before Alice’s commit\n\n\nClient results\nAlice received success, Ben received a conflict\n\n\nDurable state\nA fresh read shows task 42 belongs to Alice and has one claim audit record\n\n\nRepeat with a changed condition\nRoll back Alice’s attempt. Ben can then win and no Alice audit row remains",
+    "crumbs": [
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Capstone: Build and Operate a Shared Task Service</span>"
+    ]
+  },
+  {
+    "objectID": "13-capstone.html#failure-matrix-for-the-demonstration",
+    "href": "13-capstone.html#failure-matrix-for-the-demonstration",
+    "title": "13  Capstone: Build and Operate a Shared Task Service",
+    "section": "13.7 Failure Matrix for the Demonstration",
+    "text": "13.7 Failure Matrix for the Demonstration\n\n\n\n\n\n\n\n\nChange one thing\nCheck what still works\nCheck what must stay true\n\n\n\n\nRemove one user from a project\nOther members can still use the project\nThe removed user cannot change or read private task data\n\n\nPause a transaction holding the claim row\nReads behave according to the configured isolation and database\nThe second writer cannot report a winning claim before the first outcome is known\n\n\nStop a worker after claim and before completion\nThe job remains available for safe recovery\nReplay leaves no second reminder\n\n\nSplit a three-voter cluster in a tabletop exercise\nThe side with two voters can progress under the protocol\nThe isolated voter cannot commit an exclusive claim\n\n\nMake a dependency slow during a test load\nAccepted work stays within its tested time budget where capacity permits\nWaiting and retries remain bounded\n\n\n\nIf a check fails, preserve the smallest sequence that reproduces it. Compare the handler response, the durable state, and what the design promised. Include the corrected run in the evidence so a reviewer can tell which change fixed the problem.",
+    "crumbs": [
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Capstone: Build and Operate a Shared Task Service</span>"
+    ]
+  },
+  {
+    "objectID": "13-capstone.html#assessment-rubric",
+    "href": "13-capstone.html#assessment-rubric",
+    "title": "13  Capstone: Build and Operate a Shared Task Service",
+    "section": "13.8 Assessment Rubric",
+    "text": "13.8 Assessment Rubric\n\n\n\n\n\n\n\n\nArea\nPoints\nEvidence for full credit\n\n\n\n\nAPI and data model\n15\nRoutes work, errors are consistent, and migrations build the schema from scratch\n\n\nIdentity and access\n15\nAllowed and denied reads and writes are tested across projects\n\n\nConcurrent claims\n15\nOverlapping requests produce one success and a matching stored claimant\n\n\nJob processing\n15\nA job survives worker restart and repeated attempts leave one reminder\n\n\nOperations\n20\nThe deployment can be restarted, an error can be traced, and a restored copy passes a functional check\n\n\nDistributed reasoning\n10\nThe trace correctly distinguishes emitted, committed, and visible outcomes under failure\n\n\nReproducibility\n10\nA reviewer can follow the guide and repeat the checks\n\n\nTotal\n100",
+    "crumbs": [
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Capstone: Build and Operate a Shared Task Service</span>"
+    ]
+  },
+  {
+    "objectID": "13-capstone.html#reference-checks-for-reviewers",
+    "href": "13-capstone.html#reference-checks-for-reviewers",
+    "title": "13  Capstone: Build and Operate a Shared Task Service",
+    "section": "13.9 Reference Checks for Reviewers",
+    "text": "13.9 Reference Checks for Reviewers\nIf both claim requests succeed, inspect whether the check and write happen as one enforced operation. If the worker replay duplicates a reminder, inspect which database rule identifies the effect. When access tests pass for the list but fail for a direct lookup, check each route’s membership filter separately. If a backup restores but the service cannot start, trace the connection settings, schema version, and credentials used by the test instance.\nPay attention to what the evidence can establish. Starting two requests together helps expose a race. A final row and both responses show whether it occurred. A backup timestamp describes a recovery point. A working test instance demonstrates a recovery. A simulated partition demonstrates reasoning about the protocol. An actual cluster test demonstrates that behavior in one chosen configuration.",
+    "crumbs": [
+      "<span class='chapter-number'>13</span>  <span class='chapter-title'>Capstone: Build and Operate a Shared Task Service</span>"
+    ]
+  }
+]

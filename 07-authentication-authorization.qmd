@@ -1,0 +1,93 @@
+# Authentication and Authorization
+
+## Learning Outcomes
+
+- Separate proof of identity from permission to act on a resource.
+- Design a session and apply project membership to every task operation.
+- Verify access boundaries using two accounts and known fixture data.
+
+## Identity and Proof
+
+Authentication answers “Who is making this request?” A service can verify a password at sign-in, or rely on an established identity provider. If your application manages passwords, use a maintained password hashing library and its documented settings. Store the password verifier it produces. Keep raw passwords out of databases, diagnostics, and test fixtures. Set up test accounts through a controlled fixture or registration flow. Use a generic sign-in error so the response does not reveal which accounts exist. [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+
+A session lets the service recognize subsequent requests. In a server-side session design, the browser holds a random session identifier while the server keeps the account, expiry, and revocation state. Each request looks up that identifier. A signed session token can carry limited information verified by the server, but its expiry and revocation behavior require an explicit design. Signing provides integrity. It does not hide the token’s contents. Avoid putting private account data in it.
+
+For a browser session, serve it over HTTPS and set cookie attributes that match your app. `Secure` restricts transmission to secure connections and `HttpOnly` limits access from browser scripts. A suitable `SameSite` policy and an established CSRF protection integration cover cross-site request risks for cookie-authenticated writes. Issue a new session on sign-in, expire sessions, and define what logout removes or revokes. Keep session secrets in the deployment’s secret store. [OWASP Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) · [OWASP CSRF Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+
+## Permission on Each Resource
+
+Authorization answers “May this person perform this action on this resource?” For the task service, a project member may manage its tasks. A signed-in user who is not a member has no access. The interface may hide private projects, but the server still needs to enforce that boundary on every request.
+
+Represent membership with a table containing `project_id` and `user_id`, and require that pair to be unique. To read a task, bind the requested task ID and the authenticated account ID.
+
+```sql
+SELECT task.id, task.title, task.done
+FROM tasks AS task
+JOIN project_members AS member ON member.project_id = task.project_id
+WHERE task.id = :task_id
+  AND member.user_id = :signed_in_user_id;
+```
+
+A signed-out API caller receives `401`. An authenticated caller with no visible row receives `404` in this course, giving the same outcome for a private task as an absent task. Use the account established by the session when deciding access. Treat any submitted account ID as input data, never as proof of who sent the request.
+
+Put the membership condition in reads and mutations. Check the project on creation and check both projects if a task moves. If the application can change roles or revoke membership while requests are running, document which changes must be observed immediately and use transaction and locking rules that fit that promise. Test the agreed behavior with overlapping requests. [OWASP Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
+
+## Worked Example: Check the Access Matrix
+
+| Caller | Their own project | Shared project | Another user’s private project |
+|---|---|---|---|
+| Signed out | `401` | `401` | `401` |
+| Alice | Read and write | Read and write | `404` |
+| Ben | Read and write | Read and write | `404` |
+
+Write one scenario for each boundary. For an unauthorized update, first read the fixture as its owner, then submit the denied update as the other user, then read it again as the owner. A response code alone cannot show that the write was prevented. Repeat the pattern for deletion and test that list filters use the same membership rules as direct lookups.
+
+## Permissions Change Over Time
+
+Project membership defines which project a user can access. Roles can refine what a member may do. Imagine that a viewer can read tasks, an editor can change them, and an owner can manage memberships. Put these actions in a small policy matrix before writing checks. A role has meaning within a project. Changing a project ID in a request must not carry an editor role from one project to another.
+
+```{mermaid}
+%%| fig-alt: "A request passes session validation, then project membership and action checks, before it can read or change a task."
+flowchart LR
+    R["Request"] --> S{"Session valid?"}
+    S -->|Yes| P{"Allowed action in this project?"}
+    S -->|No| U["Reject unauthenticated request"]
+    P -->|Yes| T["Read or change task"]
+    P -->|No| D["Reject without changing data"]
+```
+
+### Step-by-Step Example: Revoke a Project Membership
+
+1. Alice signs in and reads a task in a shared project. Her session identifies the account and the membership grants access.
+2. An owner removes Alice from the project while her browser stays open.
+3. Alice’s browser still displays the previous result and may submit an edit. Resolve her current membership at the server before authorizing that edit.
+4. The service denies the edit and Ben, who remains a member, verifies that the task is unchanged. If the service has a cache, test the same failed request with the cache populated.
+5. Decide what an operation already in progress is allowed to do at the moment of revocation. If the product needs stronger ordering, verify membership and perform the sensitive write within a transaction with a locking or version rule that coordinates with membership changes.
+
+## Session Lifetime and Audit Records
+
+Consider what should happen when a user logs out, changes a password, or loses a device. A server-side session can usually be revoked by changing its backing record. A signed session token can still be valid until expiry unless a revocation or revalidation mechanism checks additional state. Define the behavior and test it with the old credential after each operation.
+
+An audit entry explains who performed a sensitive action, on which resource, when it was recorded, and what result occurred. Record the verified account, project, action, and request ID for membership changes. Keep audit log access limited and avoid including session secrets. General request logs help debug traffic. Audit records answer questions about changes to access and data.
+
+## Lab: Add Sessions and Project Access
+
+1. Set up two accounts, separate private projects, and one shared project. Use an established session or identity library.
+2. Verify sign-in, expiry or logout behavior, and browser protection for state-changing requests.
+3. Test reads, creation, updates, and deletion in projects the caller can access. Then test the private project matrix.
+4. Remove a test user’s membership while their session remains active. Check that a new request follows the updated membership.
+5. Review one request log. Check that it contains enough context to investigate access decisions without exposing credentials or session identifiers.
+
+**Acceptance check.** Membership applies to each operation, denied writes leave data unchanged, and an active session alone never grants access to a private task.
+
+## Review Questions
+
+1. What does a valid session establish?
+2. Why must authorization run even when the caller knows a correct task ID?
+3. Which access test demonstrates that a failed response had no side effect?
+
+## Answer Key
+
+1. It associates the request with an authenticated user subject to the session’s validity rules.
+2. An ID names the resource. Membership decides whether this account can act on it.
+3. Read the record as an allowed user before and after the denied request, and compare the stored value.

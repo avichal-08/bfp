@@ -1,0 +1,91 @@
+# Background Jobs, Retries, and Duplicate Requests
+
+## Learning Outcomes
+
+- Separate accepting work from finishing it.
+- Explain what happens when an API request or a job is attempted twice.
+- Design retries, leases, and durable job transitions around concrete failure cases.
+
+## What the API Promises
+
+A browser asks the task service to create a reminder. The service can record that request and return `202 Accepted` with a job ID before a worker creates the reminder. The job must be durable before the API confirms acceptance. If the client needs to find out what happened, expose a status endpoint and check project membership there as you would for the task itself.
+
+A queue usually decouples the arrival rate of requests from the speed of a worker. It gives the work a place to wait. If new work arrives faster than workers can complete it for an extended period, the backlog grows and reminders become late. Measure queue depth, the age of the oldest eligible job, and the failure rate. The number of jobs alone can hide whether one job has been stuck for hours.
+
+## Duplicate Submissions and Duplicate Delivery
+
+There are two opportunities to repeat the work. First, a caller may retry after the API commits but loses its reply. Let the client send an idempotency key. Store it with the caller, operation, and a description of the request, under a unique constraint. A matching retry gets the existing job and result. A conflicting payload with the same key is rejected. Document how long keys are retained, and check access even when returning an earlier result.
+
+Second, a worker may handle the same job again after losing its acknowledgment. In an at-least-once design, replay is expected. Give the effect a stable identity so the worker can tell whether it already happened.
+
+## Worked Example: One Database Effect per Job
+
+For an in-app reminder, both the effect and the job status can live in the same database. Use a unique constraint on `reminders.job_id`. The operation that takes a runnable job must claim it in a way other workers respect, such as a transactional row lock. Check your database’s primitives. This pseudocode describes one transaction.
+
+```text
+begin transaction
+claim one runnable job so another worker cannot process it concurrently
+if there is a job:
+    create the reminder if its job ID is not already present
+    mark the job complete
+commit transaction
+```
+
+A crash before commit rolls back both changes. A retry after commit finds an existing reminder or a complete job. In either case the durable outcome is one reminder. If task deletion can happen at the same time, define whether a deleted task cancels the job or prevents deletion while a reminder is pending. Make that relationship explicit in the transaction and schema.
+
+An email or webhook call crosses a system boundary. The local transaction can’t undo a message that a provider already accepted. A timeout leaves an ambiguous result. If the provider offers an idempotency key, send a stable key for the same logical effect, and learn its retention and response semantics. Otherwise record enough information to reconcile the outcome or send it for review. Define when another attempt is acceptable before retrying blindly.
+
+## Leases, Backoff, and Poison Jobs
+
+Long jobs often claim work in a short transaction and process it outside the transaction. A **lease** makes that claim expire so a job can be reassigned after a worker disappears. Imagine worker A pauses, its lease expires, and worker B takes over. A may wake up and still think it owns the job. At the writing boundary, check an ever-increasing lease version or equivalent claim token before accepting completion. A lease does not make the outside effect safe to repeat. Apply idempotency there as well.
+
+Retry a transient failure after increasing delays with some randomness, so many jobs do not return at once. Cap attempts and keep a failed job state with an inspectable reason. A malformed job that fails every time should stop consuming worker capacity. Record how it can be repaired, abandoned, or replayed safely. Treat a job that has simply waited a long time differently from one that has attempted and failed repeatedly.
+
+## Job States and Ownership
+
+Name the transitions around the job so a status endpoint can explain what happened. A scheduled job may wait until its due time. A running job has an owner and may have a lease. A retry can make it eligible again. Failed and complete jobs need different recovery procedures.
+
+```{mermaid}
+%%| fig-alt: "A scheduled job becomes ready, then running. It can complete, return to ready after a retry delay, or fail permanently."
+flowchart LR
+    Q["Scheduled"] -->|"Due time reached"| R["Ready"]
+    R -->|"Worker claims job"| W["Running"]
+    W -->|"Effect recorded"| C["Complete"]
+    W -->|"Temporary error or expired lease"| T["Waiting to retry"]
+    T -->|"Retry time arrives"| R
+    W -->|"Permanent error or attempts exhausted"| F["Failed"]
+```
+
+### Step-by-Step Example: Detect an Obsolete Worker
+
+1. Worker A claims job 17 with lease version 4. It pauses before writing the result.
+2. The lease expires. Worker B acquires version 5 and begins a replacement attempt.
+3. Worker A resumes and tries to finish with version 4. The job store checks the current version inside the completion write and rejects A’s stale claim.
+4. If A already contacted an external provider, rejecting the local write cannot undo that contact. Both attempts need the same operation ID at the provider if the provider can deduplicate it.
+5. Record job age and repeated attempts. A long-running job might need lease renewal, a job timeout, or smaller units of work. Test each against a stopped worker.
+
+## Acknowledge Work at the Right Point
+
+If you acknowledge a message before doing its work, a worker crash between the steps can lose the job. If you acknowledge after the effect, a crash between the effect and acknowledgment can lead to replay. For the in-app reminder, commit the effect and completion record together and make duplicate delivery safe. For a message broker, delete or acknowledge the delivered message only after durable completion. For effects outside the database, document what a lost reply means and how you reconcile it.
+
+## Lab: Interrupt, Replay, and Recover Work
+
+1. Submit a job twice with the same idempotency key and payload. Expect the same job ID. Repeat with a different payload and expect a conflict.
+2. Process a job, make it eligible for replay in the test environment, and verify that the reminder count remains one.
+3. Stop a worker before commit. Restart it and verify that the original job can be picked up and completed.
+4. Simulate a lease expiring before the first worker returns. If your design uses leases, confirm that an obsolete worker cannot mark a newer attempt complete.
+5. Simulate a temporary dependency error and a permanent validation error. Show how retry scheduling and final job state differ.
+
+**Acceptance check.** You can demonstrate one job for a retried API request, one reminder for a replayed job, and recovery when a worker disappears.
+
+## Review Questions
+
+1. Why wait for a durable queue write before responding `202`?
+2. How is a repeated submission different from a replayed job?
+3. What can go wrong if an original worker wakes after another worker takes its lease?
+
+## Answer Key
+
+1. Acceptance should survive the API process stopping immediately after the response.
+2. One starts at the API boundary and can create multiple job records. The other repeats processing of an existing job.
+3. The old worker may attempt to publish stale results. A checked claim version can protect the local write, and idempotency is still needed for external effects.

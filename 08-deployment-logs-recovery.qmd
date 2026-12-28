@@ -1,0 +1,85 @@
+# Deployment, Logs, and Recovery
+
+## Learning Outcomes
+
+- Describe how traffic reaches a running service and how that service is configured.
+- Use logs, metrics, traces, and health checks to narrow a failure.
+- Restore data and estimate how much time or data was lost.
+
+## From a Terminal Process to a Service
+
+A deployed application has a predictable way to start, receive requests, and restart when it stops. A usual request path is browser → HTTPS entry point → application server → database. The entry point can route traffic, handle TLS, and enforce request limits. The application server calls your task handler. The database holds task state on durable storage.
+
+Keep the program and its environment separate. The same build can run against test or live data with different connection settings, secrets, and timeouts. Define the configuration values it needs and fail startup if required values are missing. Apply schema changes in a controlled step. Keep the previous application build available, and check whether it can still run against the upgraded schema before depending on a rollback.
+
+Use a process supervisor or hosting service to start the program after a restart. During shutdown, stop accepting new work and give in-flight requests a bounded time to finish. Decide what happens if that time expires. A worker should finish or release its work according to the job’s retry rules. Restarting a process restores execution. Restoring a database restores data.
+
+## Worked Example: Distinguish Liveness, Readiness, and User Success
+
+A liveness check asks if the process is alive and able to answer. A readiness check asks if this instance can currently handle traffic. If the database goes down, the API may remain live and become unready. Restarting every healthy process while a shared dependency is failing can make recovery harder. A separate user-facing check exercises a representative operation and shows whether the service actually delivers what users expect.
+
+| Signal | Question it can answer |
+|---|---|
+| Structured log | What happened to request `r-0183`? |
+| Metric | How many write requests failed in the last five minutes? |
+| Trace | Which step consumed most of the time for this one request? |
+| External check | Can a caller reach the service and complete a basic operation? |
+
+Generate or validate a request ID at the entry point and propagate it through the parts of the request you control. Record route, status, duration, and the ID in logs. For traced calls, represent each step as a span with timing and a parent. A slow trace might reveal 30 milliseconds in the handler and 850 milliseconds waiting for a database connection. Counts and timing distributions tell you whether that experience is typical or isolated. Keep credentials, raw session identifiers, and private payloads out of diagnostic data.
+
+## Worked Example: Set Recovery Targets
+
+A backup is a copy from which you can recover. A replica is a running copy used to serve or take over work. An accidental deletion can reach replicas too. Keep backups with a separate retention and recovery plan.
+
+**Recovery point objective**, or RPO, is how much recent data the service can tolerate losing. **Recovery time objective**, or RTO, is how long restoring service can take. At 14:00 a database becomes unusable. The latest usable backup is from 13:45. If the restored database is ready at 14:20, the recovery point is 15 minutes behind the failure and recovery took 20 minutes. If the target was at most five minutes of data loss, this procedure missed its target.
+
+Choose the database’s consistent backup method. Keep the backup outside the failure domain of the service. Practice restoring into a separate database. Start a test instance against it and check a known project, a membership rule, and a task that existed at the backup point. Record the backup timestamp and the measured recovery time.
+
+## Roll Out a Compatible Change
+
+A rolling deployment replaces instances gradually. During the rollout, old and new processes may share the database and receive requests. A schema change that removes a field while an old instance still needs it can cause intermittent failures that disappear on retries to new instances.
+
+```{mermaid}
+%%| fig-alt: "Expand the schema, deploy a compatible application, verify it, then remove obsolete fields after earlier instances are gone."
+flowchart LR
+    A["Add compatible schema"] --> B["Deploy updated instances"]
+    B --> C["Verify both versions during rollout"]
+    C --> D["Remove obsolete fields later"]
+```
+
+### Step-by-Step Example: Rename a Field
+
+1. Add the replacement field while keeping the old one. Backfill current data and check it.
+2. Deploy a version that can read the new value or fall back to the old one. Plan how writes keep both representations compatible during transition.
+3. Exercise read and write requests across both app versions. Watch errors by version. If the updated app fails, revert the app while the old schema path still works.
+4. Once every writer and reader can use the new field and rollback no longer depends on the old one, schedule cleanup in a separate change.
+
+A small trial deployment can route a fraction of traffic to the new version. Pick an observation window and a rollback trigger before it starts. Compare like-for-like requests, because a version receiving different traffic may naturally show different error rates.
+
+## Service-Level Indicators and an Error Budget
+
+A service-level indicator is a measured outcome. For this application, use the fraction of eligible task writes that complete successfully. Define eligible requests and decide which errors count before measuring. A service-level objective sets a target for that indicator over a window. If the target is 99.9% out of 10,000 eligible writes, the error budget is 10 failed writes. Seven failures leave a budget of three for the same window.
+
+Use operational signals together. A spike in errors after a deploy suggests checking when the failures began and which version served them. A high failure rate with no matching application logs points toward the edge or routing. A clean liveness response while writes fail calls for a dependency or user-facing check. A useful incident note records the observed symptom, its start and end times, what was restored, and any follow-up check still needed.
+
+## Lab: Deploy and Rehearse Recovery
+
+1. Start the API in a test deployment with a stable address and persistent database. Use HTTPS at its entry point.
+2. Create a task, restart the application process, and verify that the task survives.
+3. Disconnect the test application from its database. Compare liveness, readiness, and the client’s response. Find a failed request in the logs by ID.
+4. Recover the database connection. Then make and restore a backup into a separate database and prove that the service reads correct records from it.
+5. State the RPO and RTO you aimed for, and compare them with what the exercise demonstrated.
+
+**Acceptance check.** You can show a process restart, a traceable request failure, and a successful restore with timings and a recovery point.
+
+## Review Questions
+
+1. Why can liveness pass when readiness fails?
+2. Why restore a backup when the backup command already succeeded?
+3. What differs between the RPO and the RTO?
+
+## Answer Key
+
+1. The process can answer even while a dependency required for normal traffic is unavailable.
+2. A restore checks that the chosen file, credentials, database, schema, and application can work together.
+3. RPO concerns the acceptable loss of recent data. RTO concerns the acceptable time before service is restored.

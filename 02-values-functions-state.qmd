@@ -1,0 +1,85 @@
+# Values, Functions, and Program State
+
+## Learning Outcomes
+
+- Represent a task, its identity, and its completion state.
+- Use conditions, repetition, and functions to work with a collection.
+- Distinguish inputs, return values, and changes to stored state.
+
+## Values and the Rules They Carry
+
+A value is a piece of data that a program can work with. Text represents the title. A whole number can serve as an ID. A boolean such as `true` or `false` represents whether the task is done. A record groups those values and a collection holds several records. Your language might call a record an object, a structure, or a map. The important part is which fields it has and what they mean.
+
+Two tasks can have the same title. Each must have its own ID. Give each new task an ID from a counter and advance the counter after a successful add. If you choose an ID from the number of tasks in the list, deleting a task can make you assign an ID already in use.
+
+State is what the program knows at a given moment. A command changes state when it adds or updates a task. Showing the list reads state. Keeping those actions separate makes it easier to ask what a command should change and what it should return.
+
+## Worked Example: Complete One Task
+
+A function is a piece of work with a name. Its inputs tell it what to operate on. Its return value gives the caller a result. In this example the function changes a task in the collection and reports whether it found one. If your language uses immutable values, return a new collection together with the result and have the caller use it.
+
+```text
+complete task(tasks, requested ID):
+    for each task in tasks:
+        if task ID equals requested ID:
+            mark the task done
+            return FOUND
+    return MISSING
+```
+
+Start with these records:
+
+| ID | Title | Done |
+|---|---|---|
+| 1 | Send invoice | false |
+| 2 | Send invoice | false |
+
+Completing ID 2 returns `FOUND` and changes only the second row. Completing ID 99 returns `MISSING` and changes neither row. The position of `return MISSING` matters. If it runs after checking only the first row, the function misses any match later in the collection.
+
+Turn the result into a message at the terminal boundary. Your function can return `MISSING` to a menu today and to a web handler later. Each caller can describe the same outcome in its own way.
+
+## Worked Example: Read a Command and Validate Its Input
+
+A menu repeats four steps: read a command, interpret it, call the matching operation, and show a result. Text typed into the terminal starts as text, including a typed ID such as `"2"`. Convert it at the boundary before passing it to a function that expects a number. A word like `"two"` should produce a useful input error. A valid number with no matching record should produce the missing-task result. Make those outcomes visible as different messages.
+
+Check the title at the same boundary. A title containing only spaces should fail. Treat an unexpected empty result from terminal input, such as closing the input stream, as a reason to stop the menu cleanly.
+
+## State Transitions, Missing Values, and Repeated Commands
+
+Write down the valid states of a task and the allowed moves. Here a task starts open. Completing it makes it done. Completing an already-done task leaves it done. Deleting it removes it from the collection. A lookup for a missing task must produce an explicit result. Treat an absent field, an empty string, zero, and `false` according to each field's rules. In particular, `done = false` is a valid stored value.
+
+| Before | Command | After | Result |
+|---|---|---|---|
+| ID 2 exists and is open | Complete 2 | ID 2 is done | Completed |
+| ID 2 is done | Complete 2 | ID 2 is still done | Already done, or success with the unchanged task |
+| ID 99 is absent | Complete 99 | No change | Missing |
+
+Choose and document which result you use for the second row. Writing a test for the second call forces you to decide what a repeat means. In Chapter 10 the same question comes up when a worker retries a job.
+
+## Shared References and Copies
+
+Suppose the list holds an editable task record, and a search function returns that same record. Changing the result might also change the record in the list. If the search returns a copy, changing it leaves the list untouched until you save the new value back. Try this with a tiny sample and learn what your language and data type do. When a function promises only to read data, decide whether it needs a copy or how callers will be prevented from editing shared state.
+
+Looking up a task by scanning a list checks up to every item. A map keyed by ID can make direct lookup much cheaper, while listing or sorting tasks may still take work. Preserve a single source of truth. If you maintain both a list and a map, adding or deleting an item must keep them in agreement. Start with one collection and make a second structure only when you can explain the trade-off.
+
+## Lab: Build an Interactive Task List
+
+1. Implement `add`, `list`, `complete`, and `quit`.
+2. Add two tasks with the same title. Complete only one of them using its ID.
+3. Try a blank title, an invalid number, and a valid ID that does not exist. Verify that these actions leave the list intact.
+4. Quit and run the program again. Observe what happened to the list and the ID counter.
+5. Write down the input, return result, and state change for each command.
+
+**Acceptance check.** The menu stays usable after a bad command, and only the chosen task is completed. A fresh process starts with an empty list.
+
+## Review Questions
+
+1. Why use an ID when the task already has a title?
+2. What does moving the missing return inside the loop change?
+3. What is the difference between reporting success and changing the state?
+
+## Answer Key
+
+1. The ID refers to one record even when titles match or change.
+2. A mismatch on the first row can stop the search before it reaches the correct row.
+3. Reporting success is an output. Changing the state changes what a later read sees. A good test checks both.

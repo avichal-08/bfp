@@ -1,0 +1,29 @@
+project:
+  type: book
+  output-dir: _book
+
+book:
+  title: "Backend Engineering from First Principles"
+  chapters:
+    - index.qmd
+    - 01-programs-files-terminal.qmd
+    - 02-values-functions-state.qmd
+    - 03-storage-validation.qmd
+    - 04-networks-http-servers.qmd
+    - 05-api-design-tests.qmd
+    - 06-relational-databases-sql.qmd
+    - 07-authentication-authorization.qmd
+    - 08-deployment-logs-recovery.qmd
+    - 09-transactions-concurrency.qmd
+    - 10-background-jobs-retries.qmd
+    - 11-performance-caching-load.qmd
+    - 12-distributed-systems-architecture.qmd
+    - 13-capstone.qmd
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+
+execute:
+  enabled: false

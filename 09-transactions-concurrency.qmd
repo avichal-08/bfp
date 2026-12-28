@@ -1,0 +1,116 @@
+# Transactions and Concurrent Requests
+
+## Learning Outcomes
+
+- Reproduce a race with two requests or two database connections.
+- Place an invariant in a write so the database can enforce it under competition.
+- Distinguish atomicity, durability, isolation, and application correctness.
+
+## A Race in Four Steps
+
+A task starts unclaimed. Alice reads it. Ben reads it before Alice writes. Each observes that it is free. Alice writes her ID, then Ben writes his. If the application allows both unconditional writes, the final record contains Ben’s ID while both callers may have heard that they succeeded. This is a lost update.
+
+A transaction groups operations. **Atomicity** means the group commits together or rolls back. **Durability** concerns whether a committed change survives failures covered by the database’s guarantees. **Isolation** describes what competing transactions can observe and which interleavings are allowed. A consistency rule for this application is that there is at most one winner. It takes a correct write, a constraint, or a suitable isolation and retry strategy to enforce that rule.
+
+## Worked Example: Put the Condition in the Update
+
+```sql
+UPDATE tasks
+SET claimed_by = :user_id
+WHERE id = :task_id
+  AND claimed_by IS NULL
+  AND EXISTS (
+      SELECT 1
+      FROM project_members
+      WHERE project_members.project_id = tasks.project_id
+        AND project_members.user_id = :user_id
+  );
+```
+
+The condition and write describe one operation. Use the changed-row count or the database’s equivalent to tell whether this statement made the claim. In the usual relational implementation, conflicting writes serialize on the row, or one transaction gets a conflict that must be handled. Check precisely what your engine and isolation level guarantee.
+
+Try it using two connections. Leave transaction A open after the update. Run the competing update in B. Observe whether B waits, aborts, or returns no changed row. Then commit A and verify the final claimant. Reset the fixture and roll A back instead. If the engine aborts B, rerun the full attempt after handling the conflict. Return an application-level conflict for a task that the caller can see but that is already claimed. Preserve the project access rule when the caller cannot see it.
+
+For changes across several rows, a transaction can group the task update and its audit row. Record success once the transaction commits. If the audit insert fails, roll the claim back. A slow network call inside the transaction can keep locks open unnecessarily and still cannot make the remote effect part of the database commit.
+
+## Isolation, Locks, and Multi-Row Rules
+
+- **Read committed.** A read sees committed data according to the engine’s rules. Two reads inside one transaction may see different committed values.
+- **Snapshot-based read or repeatable read.** A transaction may read from a stable snapshot. The exact anomalies allowed vary by engine and level. A stable snapshot alone can still allow **write skew** when two transactions read overlapping facts and write different rows.
+- **Serializable.** Committed transactions behave as if there were some serial order. The database may reject a transaction when it cannot preserve that guarantee. The caller must be able to retry the whole attempt from current data.
+
+To see write skew, use a rule that every project must retain one owner. There are two owners. Two transactions each see two owners and each removes a different one. Both local checks pass. If the database allows both commits, the project has none. Locking a shared project row before checking, expressing the invariant with a suitable database design, or using a serializable transaction with retries are possible fixes. Test the chosen fix on your database.
+
+Locks can wait and two transactions can deadlock if each holds something the other needs. Acquire shared resources in a consistent order where possible. Retry only failures that are safe to retry and bound the attempts. A retry belongs around the complete transaction, since its earlier reads and decisions may now be stale. [PostgreSQL documentation on transaction isolation and anomalies](https://www.postgresql.org/docs/current/transaction-iso.html)
+
+## Step-by-Step Lab Trace: Two Sessions, One Claim
+
+Use one committed fixture row for task 42 with an empty claimant. Give Alice and Ben access to the project. Open **two independent database connections**. With PostgreSQL at Read Committed, this trace illustrates how a waiting conditional update checks the row after the first writer commits. Observe what your chosen engine does under the corresponding isolation level. Some engines or isolation levels return a retryable conflict instead. [PostgreSQL transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html#XACT-READ-COMMITTED)
+
+```{mermaid}
+%%| fig-alt: "Alice’s transaction updates an unclaimed row and holds the write lock. Ben’s conditional update waits. After Alice commits, Ben’s update finds the claim condition is false."
+sequenceDiagram
+    participant A as Session A
+    participant D as Task row
+    participant B as Session B
+    A->>D: Update if unclaimed
+    Note over A,D: Task row is locked by A
+    B->>D: Update if unclaimed
+    Note over D,B: B waits for A
+    A->>D: Commit Alice's claim
+    D-->>B: Condition now false, zero rows changed
+```
+
+| Step | Session A | Session B | Confirm using a fresh read |
+|---|---|---|---|
+| 1 | Begin and read task 42 | Begin and read task 42 | Task is unclaimed |
+| 2 | Run the conditional update and pause before commit | Still open | A separate reader sees the committed state, or waits according to the engine |
+| 3 | Keep the transaction open | Run the same update for Ben | B waits or the database reports a conflict |
+| 4 | Commit | Observe the result or retry a retryable conflict | Alice is the sole claimant |
+| 5 | Start a fresh case, then roll A back instead of committing | Observe or retry B | Ben can win because Alice's update was rolled back |
+
+Treat the changed-row count as provisional until commit. Add a forced rollback after A reports an affected row in its own session and verify that the HTTP handler never sends a winning response before commit. For a classroom walkthrough, have learners predict the fresh read in each row before revealing it.
+
+## Optimistic Version Checks and Pessimistic Locks
+
+A row version makes the stale-edit rule from Chapter 5 enforceable at the database. The client carries the version it read. The update compares that version and increments it in the same write.
+
+```sql
+UPDATE tasks
+SET title = :new_title, version = version + 1
+WHERE id = :task_id
+  AND version = :expected_version;
+```
+
+Apply the project authorization condition from the claim query as well. If the visible row now has a newer version, a stale update changes zero rows. This is **optimistic concurrency**. It tries the write and handles conflict if it occurs. A **pessimistic lock** takes a lock before reading the data needed for a decision, so competing changes to the locked resource must wait. Use a documented engine primitive and keep the transaction short.
+
+Different failure outcomes call for different reactions. A stale edit is new information for the user to review. A transient serialization failure can be retried by rerunning the entire transaction if the operation is safe to repeat. A deadlock can happen when one transaction locks task A then asks for task B while another locks B then asks for A. An engine can abort one to break the cycle. Acquiring locks in the same order reduces that risk.
+
+### Step-by-Step Example: Prevent Write Skew
+
+1. Two members, Nina and Lee, are both owners of a project. The rule requires at least one owner.
+2. In two separate transactions, each person reads the list and sees the other owner. Nina removes herself. Lee removes himself. They update different membership rows.
+3. If the isolation level allows both commits, the project has no owner. The writes do not overwrite each other, but together they break the rule.
+4. In a second run, make both paths lock the same project row before checking owner count, or choose serializable transactions with retry. After the first removal, the other attempt must be reevaluated. At least one owner remains.
+
+## Lab: Prove One Claim Wins
+
+1. Reproduce a lost update using a test-only unconditional write. Record both replies and the final row.
+2. Implement the conditional update and the access rule. Send two authenticated requests together using separate connections.
+3. After resolving any retryable transaction conflict, verify one success and one expected application conflict.
+4. Add an audit row inside the same transaction. Force its insert to fail and verify the claim is rolled back.
+5. Draw the two-owner write skew timeline. Test or explain how your database design prevents it.
+
+**Acceptance check.** The final claimant matches the sole successful response. An audit failure does not leave a claim without its audit row.
+
+## Review Questions
+
+1. Why can two separate checks read the same old state?
+2. What makes write skew different from the lost update in the example?
+3. Why retry a whole transaction instead of its final statement?
+
+## Answer Key
+
+1. Neither transaction may have committed a change at the time of those reads.
+2. Write skew can break a rule across multiple rows even when the transactions update different rows.
+3. Earlier reads and decisions may no longer be valid. A fresh attempt must evaluate the rule again.
